@@ -1,3 +1,4 @@
+import { AssetPhotoPreview } from "@/components/asset-photo-field";
 import Link from "next/link";
 import { ArrowLeft, Printer } from "lucide-react";
 import { notFound } from "next/navigation";
@@ -13,7 +14,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { createClient } from "@/lib/supabase/server";
-import { generateQrDataUrl } from "@/lib/qrcode";
+
 import { formatDate, formatCurrency } from "@/lib/format";
 
 export default async function AssetDetailPage({
@@ -33,7 +34,7 @@ export default async function AssetDetailPage({
 
   if (!asset) notFound();
 
-  const [{ data: assignments }, { data: maintenance }, { data: office }, qrDataUrl] =
+  const [{ data: assignments }, { data: maintenance }, { data: office }] =
     await Promise.all([
       supabase
         .from("asset_assignments")
@@ -54,7 +55,6 @@ export default async function AssetDetailPage({
             .eq("office_id", asset.assigned_office_id)
             .maybeSingle()
         : Promise.resolve({ data: null }),
-      generateQrDataUrl(asset.asset_code),
     ]);
 
   return (
@@ -67,14 +67,14 @@ export default async function AssetDetailPage({
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">
-          <CardHeader className="flex flex-row items-start justify-between">
+          <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-2">
             <div>
               <CardTitle className="text-xl">{asset.asset_name}</CardTitle>
               <p className="text-sm text-muted-foreground">{asset.asset_code}</p>
             </div>
             <StatusBadge status={asset.status} />
           </CardHeader>
-          <CardContent className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-3">
+          <CardContent className="grid grid-cols-1 gap-4 min-[400px]:grid-cols-2 text-sm xl:grid-cols-3">
             <div>
               <p className="text-xs uppercase text-muted-foreground">Category</p>
               <p className="font-medium">{asset.categories?.category_name ?? "—"}</p>
@@ -119,6 +119,31 @@ export default async function AssetDetailPage({
               </p>
               <p className="font-medium">{formatDate(asset.warranty_expiry)}</p>
             </div>
+            <div>
+
+              <p className="text-xs uppercase text-muted-foreground">
+                Asset Condition
+              </p>
+
+              <p className="font-medium">
+                {asset.asset_condition ?? "Not assessed"}
+              </p>
+
+            </div>
+
+            <div className="col-span-full space-y-2">
+
+              <p className="text-xs uppercase text-muted-foreground">
+                Asset Photo
+              </p>
+
+              <AssetPhotoPreview
+                key={asset.photo_path}
+                photoPath={asset.photo_path}
+              />
+
+            </div>
+
             {asset.description && (
               <div className="col-span-full">
                 <p className="text-xs uppercase text-muted-foreground">
@@ -135,18 +160,28 @@ export default async function AssetDetailPage({
             <CardTitle className="text-base">QR Asset Tag</CardTitle>
           </CardHeader>
           <CardContent className="flex flex-col items-center gap-3">
-            <div className="rounded-lg border border-border p-3">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={qrDataUrl} alt={`QR code for ${asset.asset_code}`} width={200} height={200} />
-            </div>
+            <div className="rounded-lg border border-dashed bg-muted/20 p-5 text-center">
+
+      <p className="font-medium">
+        Controlled QR Issuance
+      </p>
+
+      <p className="mt-1 text-xs text-muted-foreground">
+
+        One QR sticker per authorized request.
+        Replacement stickers require an explanation.
+
+      </p>
+
+    </div>
             <p className="text-center text-xs text-muted-foreground">
-              Encodes property code <strong>{asset.asset_code}</strong>. Print
-              a sticker sheet and affix one to the physical asset before
-              issuing it, then use Scan to Verify during physical count.
+              QR stickers use the original property code.
+   All additional issuances are recorded with
+   a reason and the responsible user.
             </p>
             <Button asChild className="w-full">
               <Link href={`/dashboard/assets/${asset.asset_id}/sticker`}>
-                <Printer className="h-4 w-4" /> Print Sticker Sheet
+                <Printer className="h-4 w-4" /> Manage QR Sticker
               </Link>
             </Button>
           </CardContent>

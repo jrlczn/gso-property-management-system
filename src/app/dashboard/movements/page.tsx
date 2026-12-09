@@ -1,3 +1,4 @@
+import { allRows, makeList, RecordListTools, type ListParams } from "@/components/record-list-tools";
 
 import Link from "next/link";
 import { FileText, QrCode, Pencil } from "lucide-react";
@@ -47,7 +48,8 @@ function formatEditedAt(value: string | null) {
   }).format(new Date(value));
 }
 
-export default async function MovementsPage() {
+export default async function MovementsPage({ searchParams }: { searchParams: Promise<ListParams> }) {
+  const listParams = await searchParams;
   const profile = await requireUser();
   const supabase = await createClient();
 
@@ -71,33 +73,31 @@ export default async function MovementsPage() {
     { data: parRecords },
     { data: icsRecords },
   ] = await Promise.all([
-    assignmentsQuery.order("assigned_date", {
-      ascending: false,
-    }),
+    allRows(assignmentsQuery.order("assigned_date", { ascending: false }).order("assignment_id")),
 
-    supabase
+    allRows(supabase
       .from("assets")
       .select("*")
       .neq("status", "disposed")
-      .order("asset_name"),
+      .order("asset_name").order("asset_id")),
 
-    supabase
+    allRows(supabase
       .from("accountable_officers")
       .select("*")
-      .eq("status", "active"),
+      .eq("status", "active").order("officer_id")),
 
-    supabase
+    allRows(supabase
       .from("offices")
       .select("*")
-      .order("office_name"),
+      .order("office_name").order("office_id")),
 
-    supabase
+    allRows(supabase
       .from("par_records")
-      .select("par_id, par_no, assignment_id"),
+      .select("par_id, par_no, assignment_id").order("par_id")),
 
-    supabase
+    allRows(supabase
       .from("ics_records")
-      .select("ics_id, ics_no, assignment_id"),
+      .select("ics_id, ics_no, assignment_id").order("ics_id")),
   ]);
 
   // MAP DOCUMENT NUMBERS TO ASSIGNMENTS
@@ -124,11 +124,12 @@ export default async function MovementsPage() {
     }
   });
 
+  const movementList = makeList((assignments ?? []).map(r => ({...r, docNo: docByAssignment.get(r.assignment_id)?.docNo})), listParams, "movementList", ["assets.asset_name","assets.asset_code","docNo","offices.office_name","accountable_officers.first_name","accountable_officers.last_name","status","remarks","assigned_date"], ["Status|status","Department|offices.office_name"], ["Assigned date|assigned_date","Asset name|assets.asset_name","Document number|docNo","Status|status"]);
   return (
     <div className="space-y-6">
 
       {/* PAGE HEADER */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">
             Movement & Issuance
@@ -149,9 +150,10 @@ export default async function MovementsPage() {
 
       <Card>
         <CardContent>
+          <div className="col-span-full min-w-0"><RecordListTools model={movementList} /></div>
 
           {/* DESKTOP TABLE */}
-          <div className="hidden overflow-x-auto md:block">
+          <div className="hidden min-w-0 overflow-x-auto lg:block">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -170,8 +172,8 @@ export default async function MovementsPage() {
               </TableHeader>
 
               <TableBody>
-                {assignments && assignments.length > 0 ? (
-                  assignments.map((row) => {
+                {movementList.rows.length > 0 ? (
+                  movementList.rows.map((row) => {
                     // HANDLE ASSET RELATIONSHIP
                     const asset = Array.isArray(row.assets)
                       ? row.assets[0]
@@ -256,7 +258,7 @@ export default async function MovementsPage() {
 
                         {/* DESKTOP ACTIONS */}
                         <TableCell className="text-right">
-                          <div className="flex justify-end gap-1">
+                          <div className="flex flex-wrap justify-end gap-1">
 
                             {/* EDIT */}
                             <MovementFormDialog
@@ -265,6 +267,13 @@ export default async function MovementsPage() {
                               officers={officers ?? []}
                               offices={offices ?? []}
                               assignment={row}
+                              documentType={
+                                doc
+                                  ? doc.href.includes("/records/ics/")
+                                    ? "ics"
+                                    : "par"
+                                  : undefined
+                              }
                               trigger={
                                 <Button
                                   variant="ghost"
@@ -333,9 +342,9 @@ export default async function MovementsPage() {
           </div>
 
           {/* MOBILE CARDS */}
-          <div className="space-y-3 md:hidden">
-            {assignments && assignments.length > 0 ? (
-              assignments.map((row) => {
+          <div className="space-y-3 lg:hidden">
+            {movementList.rows.length > 0 ? (
+              movementList.rows.map((row) => {
                 // HANDLE ASSET RELATIONSHIP
                 const asset = Array.isArray(row.assets)
                   ? row.assets[0]
@@ -458,7 +467,7 @@ export default async function MovementsPage() {
                     </div>
 
                     {/* MOBILE ACTIONS */}
-                    <div className="mt-3 flex justify-end gap-1 border-t border-border/60 pt-2">
+                    <div className="mt-3 flex flex-wrap justify-end gap-1 border-t border-border/60 pt-2">
 
                       {/* EDIT */}
                       <MovementFormDialog
@@ -467,6 +476,13 @@ export default async function MovementsPage() {
                         officers={officers ?? []}
                         offices={offices ?? []}
                         assignment={row}
+                              documentType={
+                                doc
+                                  ? doc.href.includes("/records/ics/")
+                                    ? "ics"
+                                    : "par"
+                                  : undefined
+                              }
                         trigger={
                           <Button
                             variant="ghost"

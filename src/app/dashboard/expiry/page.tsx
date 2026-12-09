@@ -1,3 +1,5 @@
+import { requireUser as getAlertsProfile } from "@/lib/supabase/auth";
+import { allRows, makeList, RecordListTools, type ListParams } from "@/components/record-list-tools";
 import Link from "next/link";
 import {
   Table,
@@ -14,18 +16,22 @@ import { createClient } from "@/lib/supabase/server";
 import { formatDate, daysUntil, daysSince } from "@/lib/format";
 import { AlertTriangle, CheckCircle2, Clock, XCircle } from "lucide-react";
 
-export default async function ExpiryPage() {
+export default async function ExpiryPage({ searchParams }: { searchParams: Promise<ListParams> }) {
+  const listParams = await searchParams;
+  const canManageAlerts =
+    (await getAlertsProfile()).role === "admin";
+
   const supabase = await createClient();
 
-  const { data: assets } = await supabase
+  const { data: assets } = await allRows(supabase
     .from("assets")
     .select("*, categories(category_name)")
     .neq("status", "disposed")
-    .order("expiration_date", { ascending: true, nullsFirst: false });
+    .order("expiration_date", { ascending: true, nullsFirst: false }).order("asset_id"));
 
-  const { data: offices } = await supabase
+  const { data: offices } = await allRows(supabase
     .from("offices")
-    .select("office_id, office_name");
+    .select("office_id, office_name").order("office_id"));
   const officeNames = new Map(
     (offices ?? []).map((office) => [office.office_id, office.office_name]),
   );
@@ -64,9 +70,10 @@ export default async function ExpiryPage() {
     good: rows.filter((r) => r.bucket === "good").length,
   };
 
+  const expiryList = makeList(rows, listParams, "expiryList", ["asset.asset_name","asset.asset_code","officeName","bucket","asset.expiration_date"], ["Lifecycle status|bucket","Department|officeName"], ["Expiry date|asset.expiration_date","Asset name|asset.asset_name","Days remaining|remaining","Life consumed|lifeConsumed"]);
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">
             Expiry & Lifecycle Tracker
@@ -75,10 +82,10 @@ export default async function ExpiryPage() {
             Monitor warranty, useful life, and service schedules
           </p>
         </div>
-        <SendNotificationsButton />
+        {canManageAlerts && <SendNotificationsButton />}
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           label="Expired"
           value={counts.expired}
@@ -107,7 +114,8 @@ export default async function ExpiryPage() {
 
       <Card>
         <CardContent>
-          <div className="hidden overflow-x-auto md:block">
+          <div className="col-span-full min-w-0"><RecordListTools model={expiryList} /></div>
+          <div className="hidden min-w-0 overflow-x-auto lg:block">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -122,8 +130,8 @@ export default async function ExpiryPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {rows.length > 0 ? (
-                  rows.map(({ asset, remaining, lifeConsumed, bucket, officeName }) => (
+                {expiryList.rows.length > 0 ? (
+                  expiryList.rows.map(({ asset, remaining, lifeConsumed, bucket, officeName }) => (
                     <TableRow key={asset.asset_id}>
                       <TableCell>
                         <Link
@@ -200,9 +208,9 @@ export default async function ExpiryPage() {
             </Table>
           </div>
 
-          <div className="space-y-3 md:hidden">
-            {rows.length > 0 ? (
-              rows.map(({ asset, remaining, lifeConsumed, bucket, officeName }) => (
+          <div className="space-y-3 lg:hidden">
+            {expiryList.rows.length > 0 ? (
+              expiryList.rows.map(({ asset, remaining, lifeConsumed, bucket, officeName }) => (
                 <div
                   key={asset.asset_id}
                   className="rounded-lg border border-border/60 p-3"

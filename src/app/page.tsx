@@ -15,7 +15,7 @@ export default async function HomePage() {
   return (
     <div className="flex min-h-screen flex-col">
       <header className="sticky top-0 z-10 border-b border-border/60 bg-background/80 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
           <div className="flex items-center gap-2 font-semibold">
             <SiteLogo logoUrl={siteSettings?.logo_url} className="h-5 w-5 text-primary" />
             <span>GSO-PMS</span>
@@ -29,14 +29,14 @@ export default async function HomePage() {
       </header>
 
       <main className="flex-1">
-        <section className="mx-auto max-w-4xl px-6 py-24 text-center">
+        <section className="mx-auto max-w-4xl px-4 py-14 sm:px-6 sm:py-24 text-center">
           <p className="text-sm font-medium uppercase tracking-widest text-primary">
             General Services Office &middot; LGU Villanueva
           </p>
-          <h1 className="mt-4 text-balance text-4xl font-bold tracking-tight sm:text-5xl">
+          <h1 className="mt-4 text-balance text-3xl font-bold tracking-tight sm:text-5xl">
             Property Management System
           </h1>
-          <p className="mx-auto mt-6 max-w-2xl text-balance text-lg text-muted-foreground">
+          <p className="mx-auto mt-6 max-w-2xl text-balance text-base text-muted-foreground sm:text-lg">
             A cloud-based system for recording, monitoring, and reporting on
             government-owned non-consumable property &mdash; built for the
             General Services Office of the Municipality of Villanueva.

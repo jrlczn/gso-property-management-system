@@ -1,0 +1,255 @@
+import "server-only";
+
+import { cookies } from "next/headers";
+
+import { Client } from
+  "@duosecurity/duo_universal";
+
+import { createClient } from
+  "@/lib/supabase/server";
+
+import {
+  APPROVAL_COOKIE,
+  PENDING_COOKIE,
+  COOKIE_OPTIONS,
+  duoRequired,
+  duoApproved,
+  sessionId,
+  signTicket,
+  readTicket
+} from "./duo-pilot-session";
+
+export function configuredOrigin() {
+
+  const url = new URL(
+    process.env.DUO_REDIRECT_URI!
+  );
+
+  if (url.protocol !== "https:") {
+    throw Error("HTTPS is required.");
+  }
+
+  return url.origin;
+
+}
+
+function duoClient() {
+
+  return new Client({
+    clientId: process.env.DUO_CLIENT_ID!,
+    clientSecret: process.env.DUO_CLIENT_SECRET!,
+    apiHost: process.env.DUO_API_HOSTNAME!,
+    redirectUrl: process.env.DUO_REDIRECT_URI!
+  });
+
+}
+
+async function identity() {
+
+  const supabase = await createClient();
+
+  const {
+    data: { user },
+    error
+  } = await supabase.auth.getUser();
+
+  if (
+    error ||
+    !user?.email ||
+    !duoRequired(user.email, user.app_metadata)
+  ) {
+    return null;
+  }
+
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("status, role")
+    .eq("id", user.id)
+    .single();
+
+  if (
+    !profile ||
+    profile.status !== "active" ||
+    !["admin", "staff", "accountable_officer"]
+      .includes(profile.role)
+  ) {
+    return null;
+  }
+
+  const claims = await supabase.auth.getClaims();
+
+  const sid = sessionId(claims.data?.claims);
+
+  if (claims.error || !sid) {
+    return null;
+  }
+
+  return {
+    userId: user.id,
+    email: user.email,
+    sid
+  };
+
+}
+
+export async function clearDuoSession() {
+
+  const store = await cookies();
+
+  for (const name of [
+    APPROVAL_COOKIE,
+    PENDING_COOKIE
+  ]) {
+
+    store.set(name, "", {
+      ...COOKIE_OPTIONS,
+      maxAge: 0
+    });
+
+  }
+
+}
+
+export async function beginDuo() {
+
+  const current = await identity();
+
+  if (!current) {
+    throw Error("No eligible login session.");
+  }
+
+  configuredOrigin();
+
+  const client = duoClient();
+
+  await client.healthCheck();
+
+  const state = client.generateState();
+
+  const url = await client.createAuthUrl(
+    current.email,
+    state
+  );
+
+  const now = Date.now();
+
+  const store = await cookies();
+
+  store.set(
+    PENDING_COOKIE,
+    signTicket({
+      kind: "pending",
+      userId: current.userId,
+      sid: current.sid,
+      state,
+      startedAt: now,
+      exp: now + 300000
+    }),
+    {
+      ...COOKIE_OPTIONS,
+      maxAge: 300
+    }
+  );
+
+  return url;
+
+}
+
+export async function completeDuo(
+  state: string | null,
+  code: string | null
+) {
+
+  const store = await cookies();
+
+  const pending = readTicket(
+    store.get(PENDING_COOKIE)?.value
+  );
+
+  const current = await identity();
+
+  if (
+    !current ||
+    !pending ||
+    pending.kind !== "pending" ||
+    pending.userId !== current.userId ||
+    pending.sid !== current.sid ||
+    !state ||
+    !code ||
+    pending.state !== state ||
+    typeof pending.startedAt !== "number"
+  ) {
+    throw Error("Invalid or expired request.");
+  }
+
+  store.set(PENDING_COOKIE, "", {
+    ...COOKIE_OPTIONS,
+    maxAge: 0
+  });
+
+  const result =
+    await duoClient()
+      .exchangeAuthorizationCodeFor2FAResult(
+        code,
+        current.email
+      );
+
+  const verified = result as unknown as {
+    auth_result?: { result?: string };
+    auth_context?: { factor?: string };
+    auth_time?: number;
+    amr?: string[];
+  };
+
+  const factor =
+    verified.auth_context?.factor;
+
+  if (
+    verified.auth_result?.result !== "allow" ||
+    !Array.isArray(verified.amr) ||
+    !verified.amr.includes("mfa") ||
+    typeof verified.auth_time !== "number" ||
+    !Number.isFinite(verified.auth_time) ||
+    verified.auth_time * 1000 <
+      pending.startedAt - 5000 ||
+    verified.auth_time * 1000 >
+      Date.now() + 5000 ||
+    !["duo_push", "verified_duo_push"]
+      .includes(factor ?? "")
+  ) {
+    throw Error("Fresh Duo Push approval required.");
+  }
+
+  const duration = 8 * 60 * 60;
+
+  store.set(
+    APPROVAL_COOKIE,
+    signTicket({
+      kind: "approved",
+      userId: current.userId,
+      sid: current.sid,
+      exp: Date.now() + duration * 1000
+    }),
+    {
+      ...COOKIE_OPTIONS,
+      maxAge: duration
+    }
+  );
+
+}
+
+export async function hasDuoApproval() {
+
+  const current = await identity();
+
+  if (!current) return false;
+
+  const store = await cookies();
+
+  return duoApproved(
+    store.get(APPROVAL_COOKIE)?.value,
+    current.userId,
+    current.sid
+  );
+
+}

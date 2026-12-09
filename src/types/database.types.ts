@@ -63,6 +63,10 @@ export type Database = {
       }
       alerts: {
         Row: {
+          resolution_notes: string | null;
+          resolved_by: string | null;
+          resolved_by_name: string | null;
+          resolved_at: string | null;
           alert_date: string
           alert_id: number
           alert_message: string
@@ -71,6 +75,10 @@ export type Database = {
           status: string
         }
         Insert: {
+          resolution_notes?: string | null;
+          resolved_by?: string | null;
+          resolved_by_name?: string | null;
+          resolved_at?: string | null;
           alert_date?: string
           alert_id?: never
           alert_message: string
@@ -79,6 +87,10 @@ export type Database = {
           status?: string
         }
         Update: {
+          resolution_notes?: string | null;
+          resolved_by?: string | null;
+          resolved_by_name?: string | null;
+          resolved_at?: string | null;
           alert_date?: string
           alert_id?: never
           alert_message?: string
@@ -175,6 +187,8 @@ export type Database = {
       }
       assets: {
         Row: {
+          asset_condition: string | null
+          photo_path: string | null
           acquisition_cost: number
           acquisition_date: string
           asset_code: string
@@ -203,6 +217,8 @@ export type Database = {
           warranty_expiry: string | null
         }
         Insert: {
+          asset_condition?: string | null
+          photo_path?: string | null
           acquisition_cost?: number
           acquisition_date: string
           asset_code: string
@@ -231,6 +247,8 @@ export type Database = {
           warranty_expiry?: string | null
         }
         Update: {
+          asset_condition?: string | null
+          photo_path?: string | null
           acquisition_cost?: number
           acquisition_date?: string
           asset_code?: string

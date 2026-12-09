@@ -80,7 +80,7 @@ export default async function ComprehensiveReportPage({
 
   return (
     <div className="mx-auto max-w-5xl space-y-8">
-      <div className="flex items-center justify-between print:hidden">
+      <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
         <Button asChild variant="ghost" size="sm" className="-ml-2">
           <Link href="/dashboard/reports">
             <ArrowLeft className="h-4 w-4" /> Back to Reports
@@ -105,6 +105,7 @@ export default async function ComprehensiveReportPage({
         <h2 className="text-base font-bold uppercase tracking-wide">
           I. Asset Registry ({activeAssets.length} active)
         </h2>
+        <div className="report-table-scroll" tabIndex={0} role="region" aria-label="Report table">
         <table className="w-full border-collapse text-sm">
           <thead>
             <tr className="border-b-2 border-foreground">
@@ -151,6 +152,7 @@ export default async function ComprehensiveReportPage({
             </tr>
           </tfoot>
         </table>
+        </div>
       </section>
 
       {/* Section 2: Movement Report */}
@@ -159,6 +161,7 @@ export default async function ComprehensiveReportPage({
           II. Movement Report ({(movements ?? []).length} record
           {(movements ?? []).length === 1 ? "" : "s"})
         </h2>
+        <div className="report-table-scroll" tabIndex={0} role="region" aria-label="Report table">
         <table className="w-full border-collapse text-sm">
           <thead>
             <tr className="border-b-2 border-foreground">
@@ -218,6 +221,7 @@ export default async function ComprehensiveReportPage({
             )}
           </tbody>
         </table>
+        </div>
       </section>
 
       {/* Section 3: Disposal Report */}
@@ -226,6 +230,7 @@ export default async function ComprehensiveReportPage({
           III. Disposal &amp; Write-off Report ({(disposals ?? []).length} record
           {(disposals ?? []).length === 1 ? "" : "s"})
         </h2>
+        <div className="report-table-scroll" tabIndex={0} role="region" aria-label="Report table">
         <table className="w-full border-collapse text-sm">
           <thead>
             <tr className="border-b-2 border-foreground">
@@ -268,9 +273,10 @@ export default async function ComprehensiveReportPage({
             </tr>
           </tfoot>
         </table>
+        </div>
       </section>
 
-      <div className="grid grid-cols-3 gap-8 pt-16 text-sm">
+      <div className="grid grid-cols-1 gap-8 pt-16 text-sm sm:grid-cols-3 print:grid-cols-3">
         <div>
           <p className="border-t border-foreground pt-1 text-center">
             Prepared By: GSO Property Officer

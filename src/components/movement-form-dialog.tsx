@@ -68,6 +68,10 @@ export function MovementFormDialog({
     assignment?.status ?? "issued"
   );
 
+  const [assetId, setAssetId] = useState(
+    assignment?.asset_id?.toString() ?? ""
+  );
+
   const [officeId, setOfficeId] = useState(
     assignment?.office_id?.toString() ?? ""
   );
@@ -79,6 +83,37 @@ export function MovementFormDialog({
   const [docType, setDocType] = useState<DocumentType>(
     documentType ?? "par"
   );
+
+  const selectedAsset = assets.find(
+    asset => asset.asset_id.toString() === assetId
+  );
+
+  const assetCode = selectedAsset?.asset_code ?? "";
+
+  const automaticDocType: DocumentType | "" =
+    !selectedAsset
+      ? ""
+      : assetCode.toUpperCase().startsWith("PAR-")
+        ? "par"
+        : assetCode.toUpperCase().startsWith("ICS-")
+          ? "ics"
+          : selectedAsset.acquisition_cost < 50000
+            ? "ics"
+            : "par";
+
+  const documentNumber =
+    automaticDocType && assetCode
+      ? (
+          /^(PAR|ICS)-/i.test(assetCode)
+            ? assetCode
+            : automaticDocType.toUpperCase() + "-" + assetCode
+        )
+      : "";
+
+  const departmentLocked =
+    !isEditing &&
+    status !== "transferred" &&
+    selectedAsset?.assigned_office_id != null;
 
   const action = isEditing
     ? updateMovement.bind(null, assignment.assignment_id)
@@ -93,10 +128,44 @@ export function MovementFormDialog({
     setOpen(next);
 
     if (!next && !isEditing) {
+      setAssetId("");
       setOfficeId("");
       setOfficerId("");
       setStatus("issued");
       setDocType("par");
+    }
+  }
+
+  function handleAssetChange(next: string) {
+
+    setAssetId(next);
+
+    if (isEditing) return;
+
+    const asset = assets.find(
+      item => item.asset_id.toString() === next
+    );
+
+    const nextOffice =
+      asset?.assigned_office_id?.toString() ?? "";
+
+    setOfficeId(nextOffice);
+    setOfficerId("");
+  }
+
+  function handleStatusChange(next: string) {
+
+    setStatus(next);
+
+    if (!isEditing && next !== "transferred") {
+
+      const assignedOffice =
+        selectedAsset?.assigned_office_id?.toString();
+
+      if (assignedOffice && assignedOffice !== officeId) {
+        setOfficeId(assignedOffice);
+        setOfficerId("");
+      }
     }
   }
 
@@ -168,7 +237,7 @@ export function MovementFormDialog({
               <Select
                 name="status"
                 value={status}
-                onValueChange={setStatus}
+                onValueChange={handleStatusChange}
               >
                 <SelectTrigger id="status" className="w-full">
                   <SelectValue />
@@ -203,7 +272,8 @@ export function MovementFormDialog({
             <Select
               name="asset_id"
               required
-              defaultValue={assignment?.asset_id.toString()}
+              value={assetId}
+              onValueChange={handleAssetChange}
             >
               <SelectTrigger id="asset_id" className="w-full">
                 <SelectValue placeholder="Select asset" />
@@ -224,6 +294,14 @@ export function MovementFormDialog({
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-2">
+              {departmentLocked && (
+                <input
+                  type="hidden"
+                  name="office_id"
+                  value={officeId}
+                />
+              )}
+
               <Label htmlFor="office_id">
                 {status === "returned"
                   ? "Returned From"
@@ -234,6 +312,7 @@ export function MovementFormDialog({
                 name="office_id"
                 value={officeId}
                 onValueChange={handleOfficeChange}
+                disabled={departmentLocked}
               >
                 <SelectTrigger id="office_id" className="w-full">
                   <SelectValue placeholder="Select department" />
@@ -250,6 +329,17 @@ export function MovementFormDialog({
                   ))}
                 </SelectContent>
               </Select>
+
+              {!isEditing && selectedAsset && (
+                <p className="text-xs text-muted-foreground">
+                  {status === "transferred"
+                    ? "Select the destination department."
+                    : selectedAsset.assigned_office_id != null
+                      ? "Automatically assigned from the property record."
+                      : "This asset has no assigned department."}
+                </p>
+              )}
+
             </div>
 
             <div className="space-y-2">
@@ -281,7 +371,7 @@ export function MovementFormDialog({
             </div>
           </div>
 
-          {needsDocument && (
+          {needsDocument && isEditing && (
             <div className="space-y-2 rounded-md border p-3">
               <Label htmlFor="doc_type">
                 Generate Document
@@ -318,6 +408,74 @@ export function MovementFormDialog({
             </div>
           )}
 
+          {needsDocument && !isEditing && (
+            <div className="space-y-3 rounded-lg border bg-muted/20 p-3">
+
+              <p className="font-medium">
+                Automatic Document Generation
+              </p>
+
+              <div className="space-y-2">
+
+                <Label>Document Type</Label>
+
+                <Input
+                  readOnly
+                  value={
+                    automaticDocType === "par"
+                      ? "PAR (Property Acknowledgement Receipt)"
+                      : automaticDocType === "ics"
+                        ? "ICS (Inventory Custodian Slip)"
+                        : ""
+                  }
+                  placeholder="Select an asset first"
+                  className="bg-muted"
+                />
+
+              </div>
+
+              <div className="space-y-2">
+
+                <Label>Document Number</Label>
+
+                <Input
+                  readOnly
+                  value={documentNumber}
+                  placeholder="Auto-generated from asset code"
+                  className="bg-muted font-mono font-semibold"
+                />
+
+              </div>
+
+              {selectedAsset && (
+                <p className="text-xs text-muted-foreground">
+                  Acquisition Cost: {
+                    Number(
+                      selectedAsset.acquisition_cost
+                    ).toLocaleString("en-PH", {
+                      style: "currency",
+                      currency: "PHP",
+                    })
+                  }
+                </p>
+              )}
+
+              <p className="text-xs text-muted-foreground">
+                Document number is based on the selected
+                asset code. Subsequent issuances receive
+                a unique suffix when saved.
+              </p>
+
+            </div>
+          )}
+
+          {!isEditing && status === "returned" && (
+            <p className="rounded-md border p-3 text-xs text-muted-foreground">
+              No new PAR or ICS document will be generated
+              for this return transaction.
+            </p>
+          )}
+
           <div className="space-y-2">
             <Label htmlFor="remarks">Remarks</Label>
 
@@ -347,7 +505,25 @@ export function MovementFormDialog({
               Cancel
             </Button>
 
-            <Button type="submit" disabled={isPending}>
+            <Button
+              type="submit"
+              disabled={
+                isPending ||
+                (!isEditing && (
+                  !selectedAsset ||
+                  !officeId ||
+                  (needsDocument && (
+                    !documentNumber ||
+                    !officerId
+                  )) ||
+                  (
+                    status === "transferred" &&
+                    officeId ===
+                      selectedAsset?.assigned_office_id?.toString()
+                  )
+                ))
+              }
+            >
               {isPending
                 ? "Saving..."
                 : isEditing

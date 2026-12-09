@@ -14,6 +14,32 @@ export type Database = {
   }
   public: {
     Tables: {
+
+      gso_asset_qr_issuances: {
+
+        Row: {
+          asset_id: number;
+          asset_code: string;
+          copy_no: number;
+          reason: string | null;
+          issued_by: string;
+          issued_by_name: string;
+          issued_by_role: string;
+          issued_at: string;
+        };
+
+        Insert: {
+          asset_id: number;
+          reason?: string | null;
+        };
+
+        Update: {
+          reason?: string | null;
+        };
+
+        Relationships: [];
+
+      };
       accountable_officers: {
         Row: {
           contact_no: string | null
@@ -63,6 +89,10 @@ export type Database = {
       }
       alerts: {
         Row: {
+          resolution_notes: string | null;
+          resolved_by: string | null;
+          resolved_by_name: string | null;
+          resolved_at: string | null;
           alert_date: string
           alert_id: number
           alert_message: string
@@ -71,6 +101,10 @@ export type Database = {
           status: string
         }
         Insert: {
+          resolution_notes?: string | null;
+          resolved_by?: string | null;
+          resolved_by_name?: string | null;
+          resolved_at?: string | null;
           alert_date?: string
           alert_id?: never
           alert_message: string
@@ -79,6 +113,10 @@ export type Database = {
           status?: string
         }
         Update: {
+          resolution_notes?: string | null;
+          resolved_by?: string | null;
+          resolved_by_name?: string | null;
+          resolved_at?: string | null;
           alert_date?: string
           alert_id?: never
           alert_message?: string
@@ -165,6 +203,8 @@ export type Database = {
       }
       assets: {
         Row: {
+          asset_condition: string | null
+          photo_path: string | null
           acquisition_cost: number
           acquisition_date: string
           asset_code: string
@@ -193,6 +233,8 @@ export type Database = {
           updated_by_role: string | null;
         }
         Insert: {
+          asset_condition?: string | null
+          photo_path?: string | null
           acquisition_cost?: number
           acquisition_date: string
           asset_code: string
@@ -221,6 +263,8 @@ export type Database = {
           updated_by_role?: string | null;
         }
         Update: {
+          asset_condition?: string | null
+          photo_path?: string | null
           acquisition_cost?: number
           acquisition_date?: string
           asset_code?: string
@@ -521,6 +565,7 @@ export type Database = {
       }
       profiles: {
         Row: {
+          accountable_officer_id: number | null;
           created_at: string
           email: string | null
           full_name: string | null
@@ -529,6 +574,7 @@ export type Database = {
           status: string
         }
         Insert: {
+          accountable_officer_id?: number | null;
           created_at?: string
           email?: string | null
           full_name?: string | null
@@ -537,6 +583,7 @@ export type Database = {
           status?: string
         }
         Update: {
+          accountable_officer_id?: number | null;
           created_at?: string
           email?: string | null
           full_name?: string | null
@@ -617,6 +664,70 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+
+      gso_ao_link: {
+        Args: {
+          p_user_id: string;
+          p_officer_id: number;
+        };
+        Returns: boolean;
+      };
+
+      gso_ao_snapshot: {
+        Args: never;
+        Returns: Json;
+      };
+
+      gso_ao_add_personnel: {
+        Args: {
+          p_name: string;
+          p_employee_no: string;
+          p_position: string;
+        };
+        Returns: boolean;
+      };
+
+      gso_ao_assign: {
+        Args: {
+          p_asset_id: number;
+          p_assignment_id: number;
+          p_personnel_id: number | null;
+          p_remarks: string;
+        };
+        Returns: boolean;
+      };
+
+      gso_read_audit_logs: {
+        Args: {
+          p_search: string;
+          p_module: string;
+          p_action: string;
+          p_role: string;
+          p_sort: string;
+          p_page: number;
+          p_size: number;
+        };
+        Returns: Json;
+      };
+
+      gso_create_asset_movement: {
+        Args: {
+          p_asset_id: number;
+          p_office_id: number | null;
+          p_officer_id: number | null;
+          p_status: string;
+          p_assigned_date: string;
+          p_remarks: string | null;
+        };
+        Returns: string;
+      }
+      gso_preview_asset_code: {
+        Args: {
+          p_date: string;
+          p_cost: number;
+        };
+        Returns: string;
+      }
       is_active_user: { Args: never; Returns: boolean }
       is_admin: { Args: never; Returns: boolean }
     }

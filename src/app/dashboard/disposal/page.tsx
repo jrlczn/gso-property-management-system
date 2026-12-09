@@ -1,3 +1,4 @@
+import { allRows, makeList, RecordListTools, type ListParams } from "@/components/record-list-tools";
 import {
   Table,
   TableBody,
@@ -16,27 +17,29 @@ import { requireUser } from "@/lib/supabase/auth";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate, formatCurrency } from "@/lib/format";
 
-export default async function DisposalPage() {
+export default async function DisposalPage({ searchParams }: { searchParams: Promise<ListParams> }) {
+  const listParams = await searchParams;
   const profile = await requireUser();
   const supabase = await createClient();
 
   const [{ data: rows }, { data: assets }] = await Promise.all([
-    supabase
+    allRows(supabase
       .from("disposal")
       .select("*, assets(asset_code, asset_name)")
-      .order("disposal_date", { ascending: false }),
-    supabase
+      .order("disposal_date", { ascending: false }).order("disposal_id")),
+    allRows(supabase
       .from("assets")
       .select("*")
       .neq("status", "disposed")
-      .order("asset_name"),
+      .order("asset_name").order("asset_id")),
   ]);
 
   const isAdmin = profile.role === "admin";
 
+  const disposalList = makeList(rows, listParams, "disposalList", ["assets.asset_name","assets.asset_code","status","disposal_method","disposal_date","remarks","approved_by"], ["Status|status","Method|disposal_method"], ["Disposal date|disposal_date","Asset name|assets.asset_name","Appraisal value|appraisal_value"]);
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">
             Disposal & Write-off
@@ -50,7 +53,8 @@ export default async function DisposalPage() {
 
       <Card>
         <CardContent>
-          <div className="hidden overflow-x-auto md:block">
+          <div className="col-span-full min-w-0"><RecordListTools model={disposalList} /></div>
+          <div className="hidden min-w-0 overflow-x-auto lg:block">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -65,8 +69,8 @@ export default async function DisposalPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {rows && rows.length > 0 ? (
-                  rows.map((row) => (
+                {disposalList.rows.length > 0 ? (
+                  disposalList.rows.map((row) => (
                     <TableRow key={row.disposal_id}>
                       <TableCell>
                         <div className="font-medium">
@@ -113,9 +117,9 @@ export default async function DisposalPage() {
             </Table>
           </div>
 
-          <div className="space-y-3 md:hidden">
-            {rows && rows.length > 0 ? (
-              rows.map((row) => (
+          <div className="space-y-3 lg:hidden">
+            {disposalList.rows.length > 0 ? (
+              disposalList.rows.map((row) => (
                 <div
                   key={row.disposal_id}
                   className="rounded-lg border border-border/60 p-3"

@@ -1,3 +1,4 @@
+import { allRows, makeList, RecordListTools, type ListParams } from "@/components/record-list-tools";
 import Link from "next/link";
 import { Pencil, QrCode } from "lucide-react";
 import {
@@ -11,7 +12,6 @@ import {
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { AssetFormDialog } from "@/components/asset-form-dialog";
-import { AssetFilterBar } from "@/components/asset-filter-bar";
 import { DeleteButton } from "@/components/delete-button";
 import { StatusBadge } from "@/components/status-badge";
 import { requireUser } from "@/lib/supabase/auth";
@@ -41,40 +41,31 @@ function formatEditedAt(value: string | null) {
 export default async function AssetsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string; office?: string; q?: string }>;
+  searchParams: Promise<ListParams>;
 }) {
+  const listParams = await searchParams;
   const profile = await requireUser();
-  const { status, office, q } = await searchParams;
   const supabase = await createClient();
 
   const [{ data: categories }, { data: offices }] = await Promise.all([
-    supabase.from("categories").select("*").order("category_name"),
-    supabase.from("offices").select("*").order("office_name"),
+    allRows(supabase.from("categories").select("*").order("category_name").order("category_id")),
+    allRows(supabase.from("offices").select("*").order("office_name").order("office_id")),
   ]);
 
-  let query = supabase
+  const query = supabase
     .from("assets")
     .select("*, categories(category_name)")
     .order("created_at", { ascending: false });
 
-  if (status && status !== "all") {
-    query = query.eq("status", status);
-  }
-  if (office && office !== "all") {
-    query = query.eq("assigned_office_id", Number(office));
-  }
-  if (q) {
-    query = query.or(`asset_name.ilike.%${q}%,asset_code.ilike.%${q}%`);
-  }
-
-  const { data: assets } = await query;
+  const { data: assets } = await allRows(query.order("asset_id"));
   const officeNames = new Map(
     (offices ?? []).map((item) => [item.office_id, item.office_name]),
   );
 
+  const assetList = makeList((assets ?? []).map(r => ({...r, officeName: officeNames.get(r.assigned_office_id ?? -1) ?? "Unassigned"})), listParams, "assetList", ["asset_name","asset_code","categories.category_name","officeName","status","remarks"], ["Status|status","Category|categories.category_name","Department|officeName","Condition|asset_condition"], ["Asset name|asset_name","Property no.|asset_code","Acquisition date|acquisition_date","Acquisition cost|acquisition_cost"]);
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">
             Property Asset Registry
@@ -83,7 +74,7 @@ export default async function AssetsPage({
             View, search, and manage all registered assets
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button asChild variant="outline">
             <Link href="/dashboard/assets/scan">
               <QrCode className="h-4 w-4" /> Scan to Verify
@@ -95,9 +86,9 @@ export default async function AssetsPage({
 
       <Card>
         <CardContent className="space-y-4">
-          <AssetFilterBar offices={offices ?? []} />
+          <div className="col-span-full min-w-0"><RecordListTools model={assetList} /></div>
 
-          <div className="hidden overflow-x-auto md:block">
+          <div className="hidden min-w-0 overflow-x-auto lg:block">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -114,9 +105,9 @@ export default async function AssetsPage({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {assets && assets.length > 0 ? (
+                {assetList.rows.length > 0 ? (
                   
-assets.map((asset) => (
+assetList.rows.map((asset) => (
   <TableRow key={asset.asset_id}>
     <TableCell className="font-medium">
       <Link
@@ -127,7 +118,15 @@ assets.map((asset) => (
       </Link>
     </TableCell>
 
-    <TableCell>{asset.asset_name}</TableCell>
+    <TableCell>
+
+      <p>{asset.asset_name}</p>
+
+      <p className="text-xs text-muted-foreground">
+        Condition: {asset.asset_condition ?? "Not assessed"}
+      </p>
+
+    </TableCell>
 
     <TableCell>
       {asset.categories?.category_name ?? "—"}
@@ -174,7 +173,7 @@ assets.map((asset) => (
 
     {/* ACTIONS */}
     <TableCell className="text-right">
-      <div className="flex justify-end gap-1">
+      <div className="flex flex-wrap justify-end gap-1">
         <Button
           asChild
           variant="ghost"
@@ -188,7 +187,25 @@ assets.map((asset) => (
           </Link>
         </Button>
 
-        <AssetFormDialog
+        
+
+      <AssetFormDialog
+        categories={categories ?? []}
+        offices={offices ?? []}
+        copyFrom={asset}
+        trigger={
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            title="Copy asset details"
+          >
+            Copy
+          </Button>
+        }
+      />
+
+      <AssetFormDialog
           categories={categories ?? []}
           offices={offices ?? []}
           asset={asset}
@@ -224,9 +241,9 @@ assets.map((asset) => (
             </Table>
           </div>
 
-          <div className="space-y-3 md:hidden">
-            {assets && assets.length > 0 ? (
-              assets.map((asset) => (
+          <div className="space-y-3 lg:hidden">
+            {assetList.rows.length > 0 ? (
+              assetList.rows.map((asset) => (
                 <div
                   key={asset.asset_id}
                   className="rounded-lg border border-border/60 p-3"
@@ -242,6 +259,7 @@ assets.map((asset) => (
                       <p className="truncate text-sm text-muted-foreground">
                         {asset.asset_name}
                       </p>
+                      <p className="text-xs text-muted-foreground">Condition: {asset.asset_condition ?? "Not assessed"}</p>
                     </div>
                     <StatusBadge status={asset.status} />
                   </div>
@@ -294,13 +312,31 @@ assets.map((asset) => (
                     </div>
                     </div>
                   </div>
-                  <div className="mt-3 flex justify-end gap-1 border-t border-border/60 pt-2">
+                  <div className="mt-3 flex flex-wrap justify-end gap-1 border-t border-border/60 pt-2">
                     <Button asChild variant="ghost" size="icon-sm" title="Print sticker">
                       <Link href={`/dashboard/assets/${asset.asset_id}/sticker`}>
                         <QrCode className="h-4 w-4" />
                       </Link>
                     </Button>
-                    <AssetFormDialog
+                    
+
+      <AssetFormDialog
+        categories={categories ?? []}
+        offices={offices ?? []}
+        copyFrom={asset}
+        trigger={
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            title="Copy asset details"
+          >
+            Copy
+          </Button>
+        }
+      />
+
+      <AssetFormDialog
                       categories={categories ?? []}
                       offices={offices ?? []}
                       asset={asset}

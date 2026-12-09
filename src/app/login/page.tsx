@@ -19,7 +19,7 @@ export default async function LoginPage() {
     .maybeSingle();
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center gap-6 bg-muted/30 px-4">
+    <div className="flex min-h-dvh flex-col items-center justify-center gap-6 bg-muted/30 px-4 py-8">
       <Card className="w-full max-w-sm">
         <CardHeader className="flex flex-col items-center gap-2 text-center">
           <Link href="/" className="transition-opacity hover:opacity-70">

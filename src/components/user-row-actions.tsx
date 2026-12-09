@@ -49,12 +49,15 @@ export function UserRowActions({
 
   return (
     <div className="flex items-center justify-end gap-2">
-      <Select value={role} onValueChange={changeRole} disabled={isSelf || isPending}>
+      <Select value={role} onValueChange={changeRole} disabled={isSelf || isPending || role === "accountable_officer"}>
         <SelectTrigger size="sm" className="w-32">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
           <SelectItem value="staff">Staff</SelectItem>
+          <SelectItem value="accountable_officer" disabled>
+            Accountable Officer
+          </SelectItem>
           <SelectItem value="admin">Admin</SelectItem>
         </SelectContent>
       </Select>

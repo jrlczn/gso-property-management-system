@@ -50,7 +50,12 @@ export function AssetScanner() {
     try {
       await scanner.start(
         { facingMode: "environment" },
-        { fps: 10, qrbox: 250 },
+        { fps: 10, qrbox: (width, height) => {
+      const size = Math.floor(
+        Math.min(250, width * 0.8, height * 0.8)
+      );
+      return { width: size, height: size };
+    } },
         async (decodedText) => {
           await stopScan();
           lookup(decodedText);
@@ -102,9 +107,9 @@ export function AssetScanner() {
             <p className="text-sm text-destructive">{cameraError}</p>
           )}
 
-          <div id="qr-reader" className="mx-auto max-w-sm" />
+          <div id="qr-reader" className="mx-auto w-full max-w-sm" />
 
-          <div className="flex items-center gap-2 border-t border-border/60 pt-4">
+          <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center border-t border-border/60 pt-4">
             <Input
               placeholder="Or enter property code manually"
               value={manualCode}
@@ -122,7 +127,7 @@ export function AssetScanner() {
 
       {result && (
         <Card>
-          <CardContent className="flex items-center justify-between">
+          <CardContent className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <p className="font-medium">{result.asset_name}</p>
               <p className="text-sm text-muted-foreground">

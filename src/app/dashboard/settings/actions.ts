@@ -10,60 +10,345 @@ import type { FormActionState } from "@/hooks/use-form-success";
 
 export async function createStaffAccount(
   _prevState: FormActionState,
-  formData: FormData,
+  formData: FormData
 ): Promise<FormActionState> {
+
   await requireAdmin();
 
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
+
     return {
-      error:
-        "SUPABASE_SERVICE_ROLE_KEY is not configured on the server. Add it to .env.local (get it from Supabase Dashboard > Project Settings > API Keys) to enable account creation.",
+      error: "Account creation is not configured on the server."
     };
+
   }
 
-  const email = formData.get("email") as string;
-  const password = formData.get("password") as string;
-  const fullName = formData.get("full_name") as string;
-  // Only an explicit "admin" selection creates an admin; anything else is staff.
-  const role: "admin" | "staff" =
-    formData.get("role") === "admin" ? "admin" : "staff";
+  const email = String(
+    formData.get("email") ?? ""
+  ).trim();
+
+  const password = String(
+    formData.get("password") ?? ""
+  );
+
+  let fullName = String(
+    formData.get("full_name") ?? ""
+  ).trim();
+
+  const role = String(
+    formData.get("role") ?? ""
+  );
+
+  if (!["admin", "staff", "accountable_officer"].includes(role)) {
+
+    return {
+      error: "Please select a valid account role."
+    };
+
+  }
+
+  if (
+    !email ||
+    !email.includes("@") ||
+    password.length < 12 ||
+    new TextEncoder().encode(password).length > 72
+  ) {
+
+    return {
+      error: "Enter a valid email and a temporary password of at least 12 characters."
+    };
+
+  }
+
+
+  const supabase = await createClient();
+
+  let officerId: number | null = null;
+
+
+  // VERIFY REGISTERED OFFICER AND OFFICE
+
+  if (role === "accountable_officer") {
+
+    officerId = Number(
+      formData.get("officer_id")
+    );
+
+    if (
+      !Number.isSafeInteger(officerId) ||
+      officerId <= 0
+    ) {
+
+      return {
+        error: "Please select an accountable officer."
+      };
+
+    }
+
+    const { data: officer, error: officerError } =
+      await supabase
+        .from("accountable_officers")
+        .select("first_name, last_name, status, office_id")
+        .eq("officer_id", officerId)
+        .single();
+
+    if (
+      officerError ||
+      !officer ||
+      officer.status !== "active" ||
+      officer.office_id === null
+    ) {
+
+      return {
+        error: "The officer must be active and assigned to an office."
+      };
+
+    }
+
+    const {
+      data: existing,
+      error: existingError
+    } = await supabase
+      .from("profiles")
+      .select("id")
+      .eq("accountable_officer_id", officerId)
+      .maybeSingle();
+
+    if (existingError) {
+
+      return {
+        error: "Unable to verify officer account availability."
+      };
+
+    }
+
+    if (existing) {
+
+      return {
+        error: "This accountable officer already has a login account."
+      };
+
+    }
+
+    fullName =
+      officer.first_name + " " + officer.last_name;
+
+  }
+
+
+  if (!fullName || fullName.length > 150) {
+
+    return {
+      error: "Please enter a valid full name."
+    };
+
+  }
+
 
   const admin = createAdminClient();
-  const { data: created, error } = await admin.auth.admin.createUser({
-    email,
-    password,
-    email_confirm: true,
-    user_metadata: { full_name: fullName },
-  });
+
+  const needsRoleSetup = role !== "staff";
+
+
+  // Use an undisclosed bootstrap password until
+  // the final role and officer linkage are ready.
+
+  const bootstrapPassword = needsRoleSetup
+    ? "Gso!" + crypto.randomUUID()
+    : password;
+
+
+  const { data: created, error } =
+    await admin.auth.admin.createUser({
+
+      app_metadata: {
+        gso_must_change_password: true
+      },
+
+
+      email,
+
+      password: bootstrapPassword,
+
+      email_confirm: !needsRoleSetup,
+
+      user_metadata: {
+        full_name: fullName
+      }
+
+    });
 
   if (error || !created.user) {
-    return { error: error?.message ?? "The account could not be created." };
+
+    return {
+      error: error?.message ??
+        "Unable to create the account."
+    };
+
   }
 
-  // The database trigger (handle_new_user) always creates a new profile as
-  // 'staff' by design, so the role picked in the form is applied here as a
-  // separate step. This runs with the service-role client, and the action is
-  // already restricted to admins by requireAdmin() above.
-  if (role === "admin") {
-    const { data: updated, error: roleError } = await admin
-      .from("profiles")
-      .update({ role })
-      .eq("id", created.user.id)
-      .select("id");
+  const userId = created.user.id;
 
-    if (roleError || !updated?.length) {
-      // Roll back, so an account is never left behind with the wrong role.
-      await admin.auth.admin.deleteUser(created.user.id);
-      return {
-        error:
-          roleError?.message ??
-          "The account could not be set up as an administrator. Please try again.",
-      };
+
+  // REMOVE INCOMPLETE NEW ACCOUNTS IF SETUP FAILS
+
+  async function rollback(message: string): Promise<FormActionState> {
+
+    try {
+
+      const { error: cleanupError } =
+        await admin.auth.admin.deleteUser(userId);
+
+      if (!cleanupError) {
+        return { error: message };
+      }
+
+      await admin
+        .from("profiles")
+        .update({ status: "inactive" })
+        .eq("id", userId);
+
+    } catch {
+
+      // An administrator must review the incomplete account.
+
     }
+
+    return {
+      error: message +
+        " Account cleanup could not be confirmed. Review this account in Settings before retrying."
+    };
+
+  }
+
+
+  try {
+
+    // CREATE ADMIN ACCOUNT
+
+    if (role === "admin") {
+
+      const {
+        data: updated,
+        error: roleError
+      } = await admin
+        .from("profiles")
+        .update({ role: "admin" })
+        .eq("id", userId)
+        .select("id");
+
+      if (roleError || !updated?.length) {
+
+        return await rollback(
+          "Unable to configure the administrator role."
+        );
+
+      }
+
+    }
+
+
+    // CREATE ACCOUNTABLE OFFICER ACCOUNT
+
+    if (
+      role === "accountable_officer" &&
+      officerId !== null
+    ) {
+
+      // Use the existing admin-authorized RPC.
+      // This also verifies office and officer linkage.
+
+      const {
+        data: linked,
+        error: linkError
+      } = await supabase.rpc(
+        "gso_ao_link",
+        {
+          p_user_id: userId,
+          p_officer_id: officerId
+        }
+      );
+
+      if (linkError || linked !== true) {
+
+        return await rollback(
+          linkError?.code === "23505"
+            ? "This officer already has a linked account."
+            : "Unable to link the accountable officer."
+        );
+
+      }
+
+    }
+
+
+    // CONFIRM THAT THE CORRECT ROLE WAS SAVED
+
+    const {
+      data: profile,
+      error: profileError
+    } = await admin
+      .from("profiles")
+      .select("role, status, accountable_officer_id")
+      .eq("id", userId)
+      .single();
+
+    if (
+      profileError ||
+      !profile ||
+      profile.role !== role ||
+      profile.status !== "active" ||
+      (
+        role === "accountable_officer" &&
+        profile.accountable_officer_id !== officerId
+      )
+    ) {
+
+      return await rollback(
+        "The account role could not be verified."
+      );
+
+    }
+
+
+    // Activate the intended temporary password
+    // only after the correct role is confirmed.
+
+    if (needsRoleSetup) {
+
+      const { error: passwordError } =
+        await admin.auth.admin.updateUserById(
+          userId,
+          {
+            password,
+            email_confirm: true
+          }
+        );
+
+      if (passwordError) {
+
+        return await rollback(
+          "Unable to finalize the account credentials."
+        );
+
+      }
+
+    }
+
+  } catch {
+
+    return await rollback(
+      "Unable to complete account setup."
+    );
+
   }
 
   revalidatePath("/dashboard/settings");
+  revalidatePath("/dashboard/officer-accounts");
+  revalidatePath("/dashboard/audit-logs");
+
   return { success: true };
+
 }
 
 export async function updateUserRole(userId: string, role: "admin" | "staff") {

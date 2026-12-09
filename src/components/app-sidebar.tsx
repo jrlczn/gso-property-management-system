@@ -1,8 +1,15 @@
 
 "use client";
 
+import { ShieldCheck as DuoSecurityIcon } from "lucide-react";
+
+
+
+
+import { ClipboardList } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+
 import {
   AlertTriangle,
   Archive,
@@ -31,6 +38,7 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  useSidebar,
 } from "@/components/ui/sidebar";
 
 import { Button } from "@/components/ui/button";
@@ -87,6 +95,8 @@ function NavGroup({
   items: typeof mainNav;
   pathname: string;
 }) {
+  const { isMobile, setOpenMobile } = useSidebar();
+
   return (
     <SidebarGroup>
       <SidebarGroupLabel>{label}</SidebarGroupLabel>
@@ -103,7 +113,7 @@ function NavGroup({
                     : pathname.startsWith(item.href)
                 }
               >
-                <Link href={item.href}>
+                <Link href={item.href} onClick={() => { if (isMobile) setOpenMobile(false); }}>
                   <item.icon />
                   <span>{item.label}</span>
                 </Link>
@@ -141,7 +151,7 @@ export function AppSidebar({
             className="h-5 w-5 shrink-0 text-sidebar-primary"
           />
 
-          <div className="flex flex-col leading-tight group-data-[collapsible=icon]:hidden">
+          <div className="flex min-w-0 flex-col leading-tight pr-5 lg:pr-0 group-data-[collapsible=icon]:hidden">
             <span className="text-sm font-semibold">
               GSO-PMS
             </span>
@@ -162,15 +172,31 @@ export function AppSidebar({
 
         <NavGroup
           label="Management"
-          items={managementNav}
+          items={
+    managementNav.filter(
+      item =>
+        item.href !== "/dashboard/alerts" ||
+        profile.role === "admin"
+    )
+  }
           pathname={pathname}
         />
 
         {/* ADMIN-ONLY SYSTEM MENU */}
         {profile.role === "admin" && (
           <NavGroup
-            label="System"
+            label="System and Security"
             items={[
+              {
+                href: "/dashboard/audit-logs",
+                label: "Audit Logs",
+                icon: ClipboardList,
+              },
+              {
+                href: "/dashboard/officer-accounts",
+                label: "Officer Accounts",
+                icon: Users,
+              },
               {
                 href: "/dashboard/archive-history",
                 label: "Archive History",
@@ -181,11 +207,30 @@ export function AppSidebar({
                 label: "Settings",
                 icon: Settings,
               },
+              {
+                href: "/dashboard/duo-enrollment",
+                label: "2FA Enrollment",
+                icon: DuoSecurityIcon,
+              },
             ]}
             pathname={pathname}
           />
         )}
-      </SidebarContent>
+        <NavGroup
+          label="Personal"
+          items={[
+            {
+              href: "/account",
+              label: "My Account",
+              icon: Settings,
+            }
+          ]}
+          pathname={pathname}
+        />
+      
+  
+
+</SidebarContent>
 
       <SidebarFooter>
         <div className="flex items-center gap-2 px-2 py-1.5">

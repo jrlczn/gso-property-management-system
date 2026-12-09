@@ -34,7 +34,7 @@ export function ReportCategoryFilter({
 
   return (
     <Select value={categoryId} onValueChange={setCategory}>
-      <SelectTrigger className="w-56">
+      <SelectTrigger className="w-full sm:w-56">
         <SelectValue placeholder="All Categories" />
       </SelectTrigger>
       <SelectContent>

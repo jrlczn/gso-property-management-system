@@ -36,7 +36,7 @@ export default async function DisposalReportPage({
 
   return (
     <div className="mx-auto max-w-5xl space-y-4">
-      <div className="flex items-center justify-between print:hidden">
+      <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
         <Button asChild variant="ghost" size="sm" className="-ml-2">
           <Link href="/dashboard/reports">
             <ArrowLeft className="h-4 w-4" /> Back to Reports
@@ -54,6 +54,7 @@ export default async function DisposalReportPage({
         <p className="text-sm text-muted-foreground">As of {today}</p>
       </div>
 
+      <div className="report-table-scroll" tabIndex={0} role="region" aria-label="Report table">
       <table className="w-full border-collapse text-sm">
         <thead>
           <tr className="border-b-2 border-foreground">
@@ -100,8 +101,9 @@ export default async function DisposalReportPage({
           </tr>
         </tfoot>
       </table>
+      </div>
 
-      <div className="grid grid-cols-3 gap-8 pt-16 text-sm">
+      <div className="grid grid-cols-1 gap-8 pt-16 text-sm sm:grid-cols-3 print:grid-cols-3">
         <div>
           <p className="border-t border-foreground pt-1 text-center">
             Requested By: GSO Property Officer

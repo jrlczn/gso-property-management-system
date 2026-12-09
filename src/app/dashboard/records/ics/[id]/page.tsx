@@ -30,7 +30,7 @@ export default async function IcsPrintPage({
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <div className="flex items-center justify-between print:hidden">
+      <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
         <Button asChild variant="ghost" size="sm" className="-ml-2">
           <Link href="/dashboard/records">
             <ArrowLeft className="h-4 w-4" /> Back to Records
@@ -47,7 +47,7 @@ export default async function IcsPrintPage({
         </h1>
       </div>
 
-      <div className="flex justify-between text-sm">
+      <div className="flex flex-wrap justify-between gap-2 text-sm">
         <div>
           <span className="font-medium">Entity Name:</span> LGU Villanueva
         </div>
@@ -55,7 +55,7 @@ export default async function IcsPrintPage({
           <span className="font-medium">ICS No.:</span> {record.ics_no}
         </div>
       </div>
-      <div className="flex justify-between text-sm">
+      <div className="flex flex-wrap justify-between gap-2 text-sm">
         <div>
           <span className="font-medium">Fund Cluster:</span> General Fund
         </div>
@@ -64,6 +64,7 @@ export default async function IcsPrintPage({
         </div>
       </div>
 
+      <div className="report-table-scroll" tabIndex={0} role="region" aria-label="Report table">
       <table className="w-full border-collapse border border-foreground text-sm">
         <thead>
           <tr className="border-b border-foreground">
@@ -97,6 +98,7 @@ export default async function IcsPrintPage({
           </tr>
         </tbody>
       </table>
+      </div>
 
       {record.remarks && (
         <p className="text-sm">
@@ -104,7 +106,7 @@ export default async function IcsPrintPage({
         </p>
       )}
 
-      <div className="grid grid-cols-2 gap-8 pt-16 text-sm">
+      <div className="grid grid-cols-1 gap-8 pt-16 text-sm sm:grid-cols-2 print:grid-cols-2">
         <div className="space-y-8">
           <div>
             <p className="border-t border-foreground pt-1 text-center">

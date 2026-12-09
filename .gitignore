@@ -40,3 +40,16 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+certificates
+# Local backups and sensitive files
+*.bak
+*.bak.*
+.env
+.env.*
+certificates/
+*.pem
+*.key
+.vercel/
+.next/
+node_modules/

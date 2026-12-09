@@ -20,6 +20,23 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("role, status")
+    .eq("id", user.id)
+    .single();
+
+  if (
+    !profile ||
+    profile.status !== "active" ||
+    !["admin", "staff"].includes(profile.role)
+  ) {
+    return NextResponse.json(
+      { error: "Forbidden" },
+      { status: 403 }
+    );
+  }
+
   const { searchParams } = new URL(request.url);
   const categoryId = searchParams.get("category_id");
 
