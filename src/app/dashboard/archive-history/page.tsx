@@ -1,3 +1,4 @@
+import { allRows, makeList, RecordListTools, type ListParams } from "@/components/record-list-tools";
 
 import Link from "next/link";
 import { Archive, FileText } from "lucide-react";
@@ -23,7 +24,8 @@ import {
   restoreMovement,
 } from "@/app/dashboard/movements/actions";
 
-export default async function ArchiveHistoryPage() {
+export default async function ArchiveHistoryPage({ searchParams }: { searchParams: Promise<ListParams> }) {
+  const listParams = await searchParams;
   // ADMIN-ONLY ACCESS
   await requireAdmin();
 
@@ -34,21 +36,21 @@ export default async function ArchiveHistoryPage() {
     { data: parRecords },
     { data: icsRecords },
   ] = await Promise.all([
-    supabase
+    allRows(supabase
       .from("asset_assignments")
       .select(
         "*, assets(asset_code, asset_name), accountable_officers(first_name, last_name), offices(office_name)",
       )
       .not("archived_at", "is", null)
-      .order("archived_at", { ascending: false }),
+      .order("archived_at", { ascending: false }).order("assignment_id")),
 
-    supabase
+    allRows(supabase
       .from("par_records")
-      .select("par_id, par_no, assignment_id"),
+      .select("par_id, par_no, assignment_id").order("par_id")),
 
-    supabase
+    allRows(supabase
       .from("ics_records")
-      .select("ics_id, ics_no, assignment_id"),
+      .select("ics_id, ics_no, assignment_id").order("ics_id")),
   ]);
 
   if (assignmentsError) {
@@ -84,6 +86,7 @@ export default async function ArchiveHistoryPage() {
     }
   });
 
+  const archiveList = makeList((assignments ?? []).map(r => ({...r, docNo: docByAssignment.get(r.assignment_id)?.docNo})), listParams, "archiveList", ["assets.asset_name","assets.asset_code","docNo","offices.office_name","accountable_officers.first_name","accountable_officers.last_name","status","remarks","assigned_date"], ["Status|status","Department|offices.office_name"], ["Archived date|archived_at","Assigned date|assigned_date","Asset name|assets.asset_name","Document number|docNo","Status|status"]);
   return (
     <div className="space-y-6">
 
@@ -105,9 +108,10 @@ export default async function ArchiveHistoryPage() {
       {/* ARCHIVED RECORDS */}
       <Card>
         <CardContent>
+          <div className="col-span-full min-w-0"><RecordListTools model={archiveList} /></div>
 
           {/* DESKTOP TABLE */}
-          <div className="hidden overflow-x-auto md:block">
+          <div className="hidden min-w-0 overflow-x-auto lg:block">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -125,8 +129,8 @@ export default async function ArchiveHistoryPage() {
               </TableHeader>
 
               <TableBody>
-                {assignments && assignments.length > 0 ? (
-                  assignments.map((row) => {
+                {archiveList.rows.length > 0 ? (
+                  archiveList.rows.map((row) => {
                     const doc = docByAssignment.get(
                       row.assignment_id
                     );
@@ -210,9 +214,9 @@ export default async function ArchiveHistoryPage() {
           </div>
 
           {/* MOBILE CARDS */}
-          <div className="space-y-3 md:hidden">
-            {assignments && assignments.length > 0 ? (
-              assignments.map((row) => {
+          <div className="space-y-3 lg:hidden">
+            {archiveList.rows.length > 0 ? (
+              archiveList.rows.map((row) => {
                 const doc = docByAssignment.get(
                   row.assignment_id
                 );

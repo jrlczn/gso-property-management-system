@@ -1,3 +1,4 @@
+import { allRows, makeList, RecordListTools, type ListParams } from "@/components/record-list-tools";
 
 import Link from "next/link";
 import { Download, FileStack, Printer } from "lucide-react";
@@ -25,21 +26,21 @@ import { ReportCategoryFilter } from "@/components/report-category-filter";
 import { createClient } from "@/lib/supabase/server";
 import { formatCurrency, formatDate } from "@/lib/format";
 
-const PREVIEW_LIMIT = 10;
 
 export default async function ReportsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ category_id?: string }>;
+  searchParams: Promise<ListParams>;
 }) {
-  const { category_id: categoryId } = await searchParams;
+  const listParams = await searchParams;
+  const categoryId = typeof listParams.category_id === "string" && /^\d+$/.test(listParams.category_id) ? listParams.category_id : undefined;
   const supabase = await createClient();
 
   // CATEGORIES
-  const { data: categories } = await supabase
+  const { data: categories } = await allRows(supabase
     .from("categories")
     .select("*")
-    .order("category_name");
+    .order("category_name").order("category_id"));
 
   // ASSET QUERIES
   let assetsCountQuery = supabase
@@ -75,8 +76,7 @@ export default async function ReportsPage({
       `,
       { count: "exact" }
     )
-    .order("assigned_date", { ascending: false })
-    .limit(PREVIEW_LIMIT);
+    .order("assigned_date", { ascending: false });
 
   // DISPOSAL QUERY
   let disposalQuery = supabase
@@ -85,8 +85,7 @@ export default async function ReportsPage({
       "*, assets!inner(asset_code, asset_name, category_id)",
       { count: "exact" }
     )
-    .order("disposal_date", { ascending: false })
-    .limit(PREVIEW_LIMIT);
+    .order("disposal_date", { ascending: false });
 
   // CATEGORY FILTER
   if (categoryId) {
@@ -131,9 +130,9 @@ export default async function ReportsPage({
     },
   ] = await Promise.all([
     assetsCountQuery,
-    assetsValueQuery,
-    movementsQuery,
-    disposalQuery,
+    allRows(assetsValueQuery.order("asset_id")),
+    allRows(movementsQuery.order("assignment_id")),
+    allRows(disposalQuery.order("disposal_id")),
   ]);
 
   if (movementsError) {
@@ -200,12 +199,11 @@ export default async function ReportsPage({
     error: movementAssetsError,
   } =
     movementAssetIds.length > 0
-      ? await supabase
+      ? await allRows(supabase
           .from("assets")
           .select(
             "asset_id, asset_code, asset_name"
-          )
-          .in("asset_id", movementAssetIds)
+          ).order("asset_id"))
       : { data: [], error: null };
 
   if (movementAssetsError) {
@@ -233,6 +231,8 @@ export default async function ReportsPage({
     ? `?category_id=${categoryId}`
     : "";
 
+  const reportMovementList = makeList((movements ?? []).map(r => ({...r, lookupAsset: movementAssetById.get(r.asset_id)})), listParams, "reportMovementList", ["lookupAsset.asset_name","lookupAsset.asset_code","offices.office_name","accountable_officers.first_name","accountable_officers.last_name","status","assigned_date"], ["Status|status","Department|offices.office_name"], ["Assigned date|assigned_date","Asset name|lookupAsset.asset_name","Status|status"]);
+  const reportDisposalList = makeList(disposals, listParams, "reportDisposalList", ["assets.asset_name","assets.asset_code","status","disposal_method","disposal_date"], ["Status|status","Method|disposal_method"], ["Disposal date|disposal_date","Asset name|assets.asset_name","Appraisal value|appraisal_value"]);
   return (
     <div className="space-y-6">
 
@@ -249,7 +249,7 @@ export default async function ReportsPage({
 
       {/* CATEGORY FILTER */}
       <Card>
-        <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <CardContent className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <p className="text-sm font-medium">
               Filter by Category
@@ -268,7 +268,7 @@ export default async function ReportsPage({
 
       {/* COMPREHENSIVE REPORT */}
       <Card className="border-primary/30 bg-primary/[0.03]">
-        <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <CardContent className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex items-start gap-3">
             <FileStack className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
 
@@ -297,7 +297,7 @@ export default async function ReportsPage({
       </Card>
 
       {/* SUMMARY CARDS */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
 
         <Card>
           <CardHeader>
@@ -392,7 +392,7 @@ export default async function ReportsPage({
 
       {/* MOVEMENT REPORT */}
       <Card>
-        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <CardHeader className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
 
           <div>
             <CardTitle className="text-base">
@@ -407,7 +407,7 @@ export default async function ReportsPage({
             </p>
           </div>
 
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
 
             <Button asChild variant="outline" size="sm">
               <Link
@@ -432,6 +432,7 @@ export default async function ReportsPage({
         </CardHeader>
 
         <CardContent>
+          <div className="col-span-full min-w-0"><RecordListTools model={reportMovementList} /></div>
           <div className="overflow-x-auto">
 
             <Table>
@@ -448,8 +449,8 @@ export default async function ReportsPage({
 
               <TableBody>
 
-                {movements && movements.length > 0 ? (
-                  movements.map((row) => {
+                {reportMovementList.rows.length > 0 ? (
+                  reportMovementList.rows.map((row) => {
 
                     const asset =
                       row.asset_id != null
@@ -525,20 +526,14 @@ export default async function ReportsPage({
 
           </div>
 
-          {typeof movementsCount === "number" &&
-            movementsCount > PREVIEW_LIMIT && (
-              <p className="pt-3 text-xs text-muted-foreground">
-                Showing the latest {PREVIEW_LIMIT} of {movementsCount} records.
-                Export CSV for the full report.
-              </p>
-            )}
+          <p className="pt-3 text-xs text-muted-foreground">Search and list filters affect the screen only. Export and print use the report category filter.</p>
 
         </CardContent>
       </Card>
 
       {/* DISPOSAL REPORT */}
       <Card>
-        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <CardHeader className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
 
           <div>
             <CardTitle className="text-base">
@@ -553,7 +548,7 @@ export default async function ReportsPage({
             </p>
           </div>
 
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
 
             <Button asChild variant="outline" size="sm">
               <Link
@@ -578,6 +573,7 @@ export default async function ReportsPage({
         </CardHeader>
 
         <CardContent>
+          <div className="col-span-full min-w-0"><RecordListTools model={reportDisposalList} /></div>
           <div className="overflow-x-auto">
 
             <Table>
@@ -593,8 +589,8 @@ export default async function ReportsPage({
 
               <TableBody>
 
-                {disposals && disposals.length > 0 ? (
-                  disposals.map((row) => (
+                {reportDisposalList.rows.length > 0 ? (
+                  reportDisposalList.rows.map((row) => (
                     <TableRow
                       key={row.disposal_id}
                     >
@@ -645,13 +641,7 @@ export default async function ReportsPage({
 
           </div>
 
-          {typeof disposalsCount === "number" &&
-            disposalsCount > PREVIEW_LIMIT && (
-              <p className="pt-3 text-xs text-muted-foreground">
-                Showing the latest {PREVIEW_LIMIT} of {disposalsCount} records.
-                Export CSV for the full report.
-              </p>
-            )}
+          <p className="pt-3 text-xs text-muted-foreground">Search and list filters affect the screen only. Export and print use the report category filter.</p>
 
         </CardContent>
       </Card>

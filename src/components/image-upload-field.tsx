@@ -62,7 +62,7 @@ export function ImageUploadField({
       <Label>
         {label} {required && <span className="text-destructive">*</span>}
       </Label>
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <div
           className={cn(
             "flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden border border-border bg-muted",
@@ -79,7 +79,7 @@ export function ImageUploadField({
           )}
         </div>
         <div className="space-y-1">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               type="button"
               variant="outline"

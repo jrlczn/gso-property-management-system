@@ -1,3 +1,5 @@
+import { requireUser as getAlertsProfile } from "@/lib/supabase/auth";
+import { allRows, makeList, RecordListTools, type ListParams } from "@/components/record-list-tools";
 
 import Link from "next/link";
 import {
@@ -23,7 +25,11 @@ import {
   todayIso,
 } from "@/lib/format";
 
-export default async function DashboardPage() {
+export default async function DashboardPage({ searchParams }: { searchParams: Promise<ListParams> }) {
+  const listParams = await searchParams;
+  const canManageAlerts =
+    (await getAlertsProfile()).role === "admin";
+
   const supabase = await createClient();
 
   const [
@@ -69,7 +75,7 @@ export default async function DashboardPage() {
 
     // RECENT TRANSACTIONS
     // Fetch assignments without nested asset relationship.
-    supabase
+    allRows(supabase
       .from("asset_assignments")
       .select(`
         *,
@@ -78,21 +84,19 @@ export default async function DashboardPage() {
           last_name
         )
       `)
-      .order("assigned_date", { ascending: false })
-      .limit(5),
+      .order("assigned_date", { ascending: false }).order("assignment_id")),
 
     // PENDING ALERTS
-    supabase
+    allRows(supabase
       .from("alerts")
       .select("*, assets(asset_name, asset_code)")
       .eq("status", "pending")
-      .order("alert_date", { ascending: true })
-      .limit(5),
+      .order("alert_date", { ascending: true }).order("alert_id")),
 
     // ASSET CATEGORIES
-    supabase
+    allRows(supabase
       .from("categories")
-      .select("category_id, category_name"),
+      .select("category_id, category_name").order("category_id")),
   ]);
 
   // GET ASSET IDs FROM RECENT TRANSACTIONS
@@ -109,10 +113,9 @@ export default async function DashboardPage() {
     data: recentAssets,
     error: recentAssetsError,
   } = recentAssetIds.length > 0
-    ? await supabase
+    ? await allRows(supabase
         .from("assets")
-        .select("asset_id, asset_name, asset_code")
-        .in("asset_id", recentAssetIds)
+        .select("asset_id, asset_name, asset_code").order("asset_id"))
     : { data: [], error: null };
 
   // LOG ERRORS IF ASSET LOOKUP FAILS
@@ -156,6 +159,9 @@ export default async function DashboardPage() {
     transferred: "outline",
   };
 
+  const recentList = makeList((recentAssignments ?? []).map(r => ({...r, lookupAsset: assetById.get(r.asset_id)})), listParams, "recentList", ["lookupAsset.asset_name","lookupAsset.asset_code","accountable_officers.first_name","accountable_officers.last_name","status","assigned_date"], ["Status|status"], ["Assigned date|assigned_date","Asset name|lookupAsset.asset_name"]);
+  const pendingList = makeList(pendingAlerts, listParams, "pendingList", ["assets.asset_name","assets.asset_code","alert_message","alert_type","alert_date"], ["Alert type|alert_type"], ["Alert date|alert_date","Asset name|assets.asset_name"]);
+  const summaryList = makeList(categoryCounts.map(r => ({...r, availability: r.count > 0 ? "With assets" : "No assets"})), listParams, "summaryList", ["category_name"], ["Availability|availability"], ["Category|category_name","Asset count|count"]);
   return (
     <div className="space-y-6">
 
@@ -171,7 +177,7 @@ export default async function DashboardPage() {
       </div>
 
       {/* STATISTICS CARDS */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
 
         <StatCard
           label="Total Assets"
@@ -202,11 +208,11 @@ export default async function DashboardPage() {
       </div>
 
       {/* RECENT TRANSACTIONS AND ALERTS */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <div className={"grid grid-cols-1 gap-4" + (canManageAlerts ? " lg:grid-cols-2" : "")}>
 
         {/* RECENT TRANSACTIONS */}
         <Card>
-          <CardHeader className="flex flex-row items-center justify-between">
+          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
             <CardTitle className="text-base">
               Recent Transactions
             </CardTitle>
@@ -220,8 +226,9 @@ export default async function DashboardPage() {
           </CardHeader>
 
           <CardContent className="space-y-3">
-            {recentAssignments && recentAssignments.length > 0 ? (
-              recentAssignments.map((row) => {
+          <div className="col-span-full min-w-0"><RecordListTools model={recentList} /></div>
+            {recentList.rows.length > 0 ? (
+              recentList.rows.map((row) => {
 
                 // FIND ASSET USING ITS FOREIGN KEY ID
                 const asset =
@@ -275,8 +282,9 @@ export default async function DashboardPage() {
         </Card>
 
         {/* EXPIRY / WARRANTY ALERTS */}
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between">
+        {canManageAlerts && (
+<Card>
+          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
             <CardTitle className="text-base">
               Expiry / Warranty Alerts
             </CardTitle>
@@ -290,8 +298,9 @@ export default async function DashboardPage() {
           </CardHeader>
 
           <CardContent className="space-y-3">
-            {pendingAlerts && pendingAlerts.length > 0 ? (
-              pendingAlerts.map((alert) => (
+          <div className="col-span-full min-w-0"><RecordListTools model={pendingList} /></div>
+            {pendingList.rows.length > 0 ? (
+              pendingList.rows.map((alert) => (
                 <div
                   key={alert.alert_id}
                   className="flex items-center justify-between border-b border-border/60 pb-3 text-sm last:border-0 last:pb-0"
@@ -318,6 +327,7 @@ export default async function DashboardPage() {
             )}
           </CardContent>
         </Card>
+)}
 
       </div>
 
@@ -329,8 +339,9 @@ export default async function DashboardPage() {
           </CardTitle>
         </CardHeader>
 
-        <CardContent className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
-          {categoryCounts.map((category) => (
+        <CardContent className="grid grid-cols-1 gap-4 min-[400px]:grid-cols-2 sm:grid-cols-3 xl:grid-cols-5">
+          <div className="col-span-full min-w-0"><RecordListTools model={summaryList} /></div>
+          {summaryList.rows.map((category) => (
             <div
               key={category.category_id}
               className="rounded-lg border border-border/60 p-3"

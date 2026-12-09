@@ -1,3 +1,5 @@
+import { requireAdmin as requireAlertsAdmin } from "@/lib/supabase/auth";
+import { allRows, makeList, RecordListTools, type ListParams } from "@/components/record-list-tools";
 import {
   Table,
   TableBody,
@@ -19,18 +21,21 @@ const typeLabels: Record<string, string> = {
   maintenance: "Maintenance",
 };
 
-export default async function AlertsPage() {
+export default async function AlertsPage({ searchParams }: { searchParams: Promise<ListParams> }) {
+  const listParams = await searchParams;
+  await requireAlertsAdmin();
   const supabase = await createClient();
 
-  const { data: alerts } = await supabase
+  const { data: alerts } = await allRows(supabase
     .from("alerts")
     .select("*, assets(asset_code, asset_name)")
     .order("status", { ascending: true })
-    .order("alert_date", { ascending: true });
+    .order("alert_date", { ascending: true }).order("alert_id"));
 
+  const alertList = makeList(alerts, listParams, "alertList", ["assets.asset_name","assets.asset_code","alert_type","alert_message","alert_date","status"], ["Status|status","Alert type|alert_type"], ["Alert date|alert_date","Asset name|assets.asset_name","Status|status"]);
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Alerts</h1>
           <p className="text-sm text-muted-foreground">
@@ -42,7 +47,8 @@ export default async function AlertsPage() {
 
       <Card>
         <CardContent>
-          <div className="hidden overflow-x-auto md:block">
+          <div className="col-span-full min-w-0"><RecordListTools model={alertList} /></div>
+          <div className="hidden min-w-0 overflow-x-auto lg:block">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -55,8 +61,8 @@ export default async function AlertsPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {alerts && alerts.length > 0 ? (
-                  alerts.map((alert) => (
+                {alertList.rows.length > 0 ? (
+                  alertList.rows.map((alert) => (
                     <TableRow key={alert.alert_id}>
                       <TableCell>
                         <div className="font-medium">
@@ -75,7 +81,17 @@ export default async function AlertsPage() {
                         <StatusBadge status={alert.status} />
                       </TableCell>
                       <TableCell className="text-right">
-                        <AlertActions alertId={alert.alert_id} status={alert.status} />
+                        <AlertActions
+      alertId={alert.alert_id}
+      status={alert.status}
+      assetName={alert.assets?.asset_name ?? undefined}
+      assetCode={alert.assets?.asset_code ?? undefined}
+      alertType={typeLabels[alert.alert_type]}
+      alertMessage={alert.alert_message}
+      resolutionNotes={alert.resolution_notes}
+      resolvedByName={alert.resolved_by_name}
+      resolvedAt={alert.resolved_at}
+    />
                       </TableCell>
                     </TableRow>
                   ))
@@ -94,9 +110,9 @@ export default async function AlertsPage() {
             </Table>
           </div>
 
-          <div className="space-y-3 md:hidden">
-            {alerts && alerts.length > 0 ? (
-              alerts.map((alert) => (
+          <div className="space-y-3 lg:hidden">
+            {alertList.rows.length > 0 ? (
+              alertList.rows.map((alert) => (
                 <div
                   key={alert.alert_id}
                   className="rounded-lg border border-border/60 p-3"
@@ -127,7 +143,17 @@ export default async function AlertsPage() {
                     </div>
                   </div>
                   <div className="mt-3 flex justify-end border-t border-border/60 pt-2">
-                    <AlertActions alertId={alert.alert_id} status={alert.status} />
+                    <AlertActions
+      alertId={alert.alert_id}
+      status={alert.status}
+      assetName={alert.assets?.asset_name ?? undefined}
+      assetCode={alert.assets?.asset_code ?? undefined}
+      alertType={typeLabels[alert.alert_type]}
+      alertMessage={alert.alert_message}
+      resolutionNotes={alert.resolution_notes}
+      resolvedByName={alert.resolved_by_name}
+      resolvedAt={alert.resolved_at}
+    />
                   </div>
                 </div>
               ))

@@ -1,3 +1,5 @@
+import { allRows as loadOfficerRows } from "@/components/record-list-tools";
+import { allRows, makeList, RecordListTools, type ListParams } from "@/components/record-list-tools";
 import {
   Table,
   TableBody,
@@ -21,7 +23,8 @@ import { requireAdmin } from "@/lib/supabase/auth";
 import { createClient } from "@/lib/supabase/server";
 import { deleteCategory, deleteOffice, deleteTeamMember } from "./actions";
 
-export default async function SettingsPage() {
+export default async function SettingsPage({ searchParams }: { searchParams: Promise<ListParams> }) {
+  const listParams = await searchParams;
   const profile = await requireAdmin();
   const supabase = await createClient();
 
@@ -32,25 +35,59 @@ export default async function SettingsPage() {
     { data: teamMembers },
     { data: siteSettings },
   ] = await Promise.all([
-    supabase.from("profiles").select("*").order("created_at"),
-    supabase.from("categories").select("*").order("category_name"),
-    supabase.from("offices").select("*").order("office_name"),
-    supabase.from("team_members").select("*").order("sort_order"),
+    allRows(supabase.from("profiles").select("*").order("created_at").order("id")),
+    allRows(supabase.from("categories").select("*").order("category_name").order("category_id")),
+    allRows(supabase.from("offices").select("*").order("office_name").order("office_id")),
+    allRows(supabase.from("team_members").select("*").order("sort_order").order("id")),
     supabase.from("site_settings").select("*").eq("id", true).maybeSingle(),
   ]);
+
+  const tab = typeof listParams.tab === "string" && ["users","categories","offices","team","branding"].includes(listParams.tab) ? listParams.tab : "users";
+  const userList = makeList(users, listParams, "userList", ["full_name","email","role","status"], ["Role|role","Status|status"], ["Name|full_name","Email|email","Created date|created_at"], "users");
+  const categoryList = makeList((categories ?? []).map(r => ({...r, detail: r.description?.trim() ? "With description" : "Without description"})), listParams, "categoryList", ["category_name","description"], ["Description|detail"], ["Name|category_name","ID|category_id"], "categories");
+  const officeList = makeList((offices ?? []).map(r => ({...r, headState: r.office_head?.trim() ? "With office head" : "Without office head"})), listParams, "officeList", ["office_name","office_head","location"], ["Location|location","Office head|headState"], ["Office name|office_name","Office head|office_head"], "offices");
+  const teamList = makeList(teamMembers, listParams, "teamList", ["name","year_level","course","email"], ["Year level|year_level","Course|course"], ["Name|name","Display order|sort_order"], "team");
+  const officerResult = await loadOfficerRows(
+    supabase
+      .from("accountable_officers")
+      .select("officer_id, first_name, last_name, office_id")
+      .eq("status", "active")
+      .not("office_id", "is", null)
+      .order("officer_id")
+  ).catch(() => null);
+
+  const linkedOfficerIds = new Set(
+    (users ?? [])
+      .map(user => user.accountable_officer_id)
+      .filter(id => id != null)
+  );
+
+  const officerOptions = (officerResult?.data ?? [])
+    .filter(officer =>
+      !linkedOfficerIds.has(officer.officer_id)
+    )
+    .map(officer => ({
+      id: officer.officer_id,
+      name: officer.first_name + " " + officer.last_name,
+      office: (offices ?? []).find(
+        office => office.office_id === officer.office_id
+      )?.office_name ?? "Unassigned"
+    }))
+    .filter(officer => officer.office !== "Unassigned")
+    .sort((a, b) => a.name.localeCompare(b.name));
 
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Settings</h1>
         <p className="text-sm text-muted-foreground">
-          Manage staff accounts, categories, and offices
+          Manage user accounts, categories, and offices
         </p>
       </div>
 
-      <Tabs defaultValue="users">
+      <Tabs key={tab} defaultValue={tab}>
         <TabsList>
-          <TabsTrigger value="users">Staff Accounts</TabsTrigger>
+          <TabsTrigger value="users">User Accounts</TabsTrigger>
           <TabsTrigger value="categories">Categories</TabsTrigger>
           <TabsTrigger value="offices">Offices</TabsTrigger>
           <TabsTrigger value="team">Homepage Team</TabsTrigger>
@@ -59,10 +96,14 @@ export default async function SettingsPage() {
 
         <TabsContent value="users" className="space-y-4">
           <div className="flex justify-end">
-            <CreateStaffDialog />
+            <CreateStaffDialog
+    officerOptions={officerOptions}
+    officerLoadFailed={!officerResult}
+  />
           </div>
           <Card>
             <CardContent>
+          <div className="col-span-full min-w-0"><RecordListTools model={userList} /></div>
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -73,8 +114,8 @@ export default async function SettingsPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {users && users.length > 0 ? (
-                    users.map((u) => (
+                  {userList.rows.length > 0 ? (
+                    userList.rows.map((u) => (
                       <TableRow key={u.id}>
                         <TableCell className="font-medium">
                           {u.full_name ?? "—"}
@@ -117,6 +158,7 @@ export default async function SettingsPage() {
           </div>
           <Card>
             <CardContent>
+          <div className="col-span-full min-w-0"><RecordListTools model={categoryList} /></div>
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -126,8 +168,8 @@ export default async function SettingsPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {categories && categories.length > 0 ? (
-                    categories.map((c) => (
+                  {categoryList.rows.length > 0 ? (
+                    categoryList.rows.map((c) => (
                       <TableRow key={c.category_id}>
                         <TableCell className="font-medium">
                           {c.category_name}
@@ -162,6 +204,7 @@ export default async function SettingsPage() {
           </div>
           <Card>
             <CardContent>
+          <div className="col-span-full min-w-0"><RecordListTools model={officeList} /></div>
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -172,8 +215,8 @@ export default async function SettingsPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {offices && offices.length > 0 ? (
-                    offices.map((o) => (
+                  {officeList.rows.length > 0 ? (
+                    officeList.rows.map((o) => (
                       <TableRow key={o.office_id}>
                         <TableCell className="font-medium">{o.office_name}</TableCell>
                         <TableCell>{o.office_head ?? "—"}</TableCell>
@@ -205,6 +248,7 @@ export default async function SettingsPage() {
           </div>
           <Card>
             <CardContent>
+          <div className="col-span-full min-w-0"><RecordListTools model={teamList} /></div>
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -217,8 +261,8 @@ export default async function SettingsPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {teamMembers && teamMembers.length > 0 ? (
-                    teamMembers.map((m) => (
+                  {teamList.rows.length > 0 ? (
+                    teamList.rows.map((m) => (
                       <TableRow key={m.id}>
                         <TableCell>
                           <PhotoLightbox url={m.photo_url} alt={m.name} shape="square" />
@@ -230,7 +274,7 @@ export default async function SettingsPage() {
                         <TableCell>{m.email}</TableCell>
                         <TableCell>{m.sort_order}</TableCell>
                         <TableCell className="text-right">
-                          <div className="flex justify-end gap-1">
+                          <div className="flex flex-wrap justify-end gap-1">
                             <TeamMemberFormDialog
                               member={m}
                               nextSortOrder={m.sort_order}

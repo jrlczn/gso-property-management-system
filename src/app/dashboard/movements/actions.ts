@@ -48,25 +48,33 @@ export async function createMovement(
   _prevState: FormActionState,
   formData: FormData,
 ): Promise<FormActionState> {
-  const profile = await requireUser();
+
+  await requireUser();
+
   const supabase = await createClient();
 
-  const assetId = Number(formData.get("asset_id"));
+  const assetId = Number(
+    formData.get("asset_id")
+  );
+
   const officerId = formData.get("officer_id")
     ? Number(formData.get("officer_id"))
     : null;
+
   const officeId = formData.get("office_id")
     ? Number(formData.get("office_id"))
     : null;
 
-  const status = formData.get("status") as
-    | "issued"
-    | "returned"
-    | "transferred";
+  const status = String(
+    formData.get("status") ?? ""
+  );
 
-  const assignedDate = formData.get("assigned_date") as string;
-  const remarks = (formData.get("remarks") as string) || null;
-  const docType = formData.get("doc_type") as DocumentType | "";
+  const assignedDate = String(
+    formData.get("assigned_date") ?? ""
+  );
+
+  const remarks =
+    String(formData.get("remarks") ?? "").trim() || null;
 
   if (
     !Number.isInteger(assetId) ||
@@ -74,93 +82,51 @@ export async function createMovement(
     !assignedDate ||
     !["issued", "returned", "transferred"].includes(status)
   ) {
-    return { error: "Please provide valid movement information." };
-  }
-
-  if (
-    (status === "issued" || status === "transferred") &&
-    (!docType || !["par", "ics"].includes(docType) || !officerId)
-  ) {
     return {
-      error: "Please select a PAR/ICS document type and accountable officer.",
-    };
-  }
-
-  const { data: assignment, error } = await supabase
-    .from("asset_assignments")
-    .insert({
-      asset_id: assetId,
-      officer_id: officerId,
-      office_id: officeId,
-      status,
-      assigned_date: assignedDate,
-      returned_date: status === "returned" ? assignedDate : null,
-      remarks,
-    })
-    .select("assignment_id")
-    .single();
-
-  if (error || !assignment) {
-    return {
-      error: error?.message ?? "Failed to record transaction.",
-    };
-  }
-
-  const { error: custodyError } = await supabase
-    .from("assets")
-    .update({
-      assigned_office_id: status === "returned" ? null : officeId,
-    })
-    .eq("asset_id", assetId);
-
-  if (custodyError) {
-    return {
-      error: `Movement recorded, but failed to update asset custody: ${custodyError.message}`,
+      error: "Please provide valid movement information."
     };
   }
 
   if (
-    (status === "issued" || status === "transferred") &&
-    docType &&
-    officerId
+    [officerId, officeId].some(
+      id => id !== null &&
+        (!Number.isInteger(id) || id <= 0)
+    )
   ) {
-    const documentNumber = makeDocumentNumber(
-      docType,
-      assignedDate,
-      assignment.assignment_id,
+    return {
+      error: "Invalid department or accountable officer."
+    };
+  }
+
+  const { error } = await supabase.rpc(
+    "gso_create_asset_movement",
+    {
+      p_asset_id: assetId,
+      p_office_id: officeId,
+      p_officer_id: officerId,
+      p_status: status,
+      p_assigned_date: assignedDate,
+      p_remarks: remarks
+    }
+  );
+
+  if (error) {
+
+    console.error(
+      "[MOVEMENT ERROR]",
+      error
     );
 
-    const { error: docError } =
-      docType === "par"
-        ? await supabase.from("par_records").insert({
-            par_no: documentNumber,
-            asset_id: assetId,
-            officer_id: officerId,
-            assignment_id: assignment.assignment_id,
-            issue_date: assignedDate,
-            remarks,
-            issued_by: profile.id,
-          })
-        : await supabase.from("ics_records").insert({
-            ics_no: documentNumber,
-            asset_id: assetId,
-            officer_id: officerId,
-            assignment_id: assignment.assignment_id,
-            issue_date: assignedDate,
-            remarks,
-            issued_by: profile.id,
-          });
-
-    if (docError) {
-      return {
-        error: `Movement recorded, but failed to generate ${docType.toUpperCase()}: ${docError.message}`,
-      };
-    }
+    return {
+      error: error.message
+    };
   }
 
   refreshMovementPages();
 
-  return { success: true };
+  return {
+    success: true
+  };
 }
 
 // UPDATE EXISTING MOVEMENT AND PAR/ICS DOCUMENT
@@ -275,7 +241,15 @@ export async function updateMovement(
   const newDocumentNumber =
     needsDocument && docType
       ? oldDocumentNumber
-        ? makeConvertedDocumentNumber(
+        ? (
+            existing.asset_id === assetId &&
+            (
+              (par && docType === "par") ||
+              (ics && docType === "ics")
+            )
+          )
+          ? oldDocumentNumber
+          : makeConvertedDocumentNumber(
             docType,
             assignedDate,
             oldDocumentNumber,

@@ -1,3 +1,4 @@
+import { APPROVAL_COOKIE, duoRequired, duoApproved, sessionId } from "@/lib/duo-pilot-session";
 import { type NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 
@@ -32,8 +33,100 @@ export async function proxy(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   const { pathname } = request.nextUrl;
-  const isProtectedRoute = pathname.startsWith("/dashboard");
+  const isProtectedRoute =
+    pathname.startsWith("/dashboard") ||
+    pathname === "/officer" ||
+    pathname.startsWith("/officer/");
   const isLoginRoute = pathname.startsWith("/login");
+
+  const needsDuoCheck =
+    isProtectedRoute ||
+    isLoginRoute ||
+    pathname === "/account" ||
+    pathname.startsWith("/account/") ||
+    pathname.startsWith("/api/");
+
+  if (
+    user &&
+    duoRequired(user.email, user.app_metadata) &&
+    needsDuoCheck
+  ) {
+
+    const claims =
+      await supabase.auth.getClaims();
+
+    const approved =
+      !claims.error &&
+      duoApproved(
+        request.cookies.get(APPROVAL_COOKIE)?.value,
+        user.id,
+        sessionId(claims.data?.claims)
+      );
+
+    if (!approved) {
+
+      if (pathname.startsWith("/api/")) {
+
+        return NextResponse.json(
+          { error: "Duo verification required." },
+          { status: 403 }
+        );
+
+      }
+
+      const url = request.nextUrl.clone();
+
+      url.pathname = "/auth/duo/verify";
+      url.search = "";
+
+      const next =
+        NextResponse.redirect(url, 303);
+
+      for (const cookie of response.cookies.getAll()) {
+        next.cookies.set(cookie);
+      }
+
+      return next;
+
+    }
+
+  }
+
+  const mustChangePassword =
+    user?.app_metadata?.gso_must_change_password === true;
+
+  if (mustChangePassword) {
+
+    if (pathname.startsWith("/api/")) {
+
+      return NextResponse.json(
+        {
+          error: "You must change your temporary password."
+        },
+        { status: 403 }
+      );
+
+    }
+
+    if (isProtectedRoute || isLoginRoute) {
+
+      const url = request.nextUrl.clone();
+
+      url.pathname = "/account";
+      url.search = "";
+
+      const next =
+        NextResponse.redirect(url, 303);
+
+      for (const cookie of response.cookies.getAll()) {
+        next.cookies.set(cookie);
+      }
+
+      return next;
+
+    }
+
+  }
 
   if (!user && isProtectedRoute) {
     const url = request.nextUrl.clone();

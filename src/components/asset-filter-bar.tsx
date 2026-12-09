@@ -41,7 +41,7 @@ export function AssetFilterBar({ offices }: { offices: Tables<"offices">[] }) {
   }
 
   return (
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div className="flex flex-col gap-3 2xl:flex-row 2xl:items-center 2xl:justify-between">
       <div className="flex flex-wrap gap-1.5">
         {statusTabs.map((tab) => (
           <Button
@@ -56,22 +56,38 @@ export function AssetFilterBar({ offices }: { offices: Tables<"offices">[] }) {
         ))}
       </div>
 
-      <div className="flex items-center gap-2">
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+      <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap">
+
+        <form
+          className="flex w-full min-w-0 items-center gap-2 sm:w-auto sm:flex-1"
+          role="search"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const query = new FormData(e.currentTarget).get("q");
+            setParam("q", String(query ?? ""));
+          }}
+        >
           <Input
+            key={searchParams.get("q") ?? ""}
+            name="q"
+            type="search"
+            aria-label="Search property assets"
             defaultValue={searchParams.get("q") ?? ""}
             placeholder="Search asset, code..."
-            className="w-56 pl-8"
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                setParam("q", e.currentTarget.value);
-              }
-            }}
+            className="min-w-0 flex-1"
           />
-        </div>
+          <Button
+            type="submit"
+            variant="outline"
+            size="icon"
+            aria-label="Search assets"
+            className="max-md:size-11"
+          >
+            <Search className="h-4 w-4" />
+          </Button>
+        </form>
         <Select value={office} onValueChange={(value) => setParam("office", value)}>
-          <SelectTrigger className="w-44">
+          <SelectTrigger className="w-full sm:w-44">
             <SelectValue placeholder="Department" />
           </SelectTrigger>
           <SelectContent>

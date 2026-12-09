@@ -1,3 +1,4 @@
+import { allRows, makeList, RecordListTools, type ListParams } from "@/components/record-list-tools";
 import Link from "next/link";
 import { Printer, QrCode } from "lucide-react";
 import {
@@ -14,20 +15,21 @@ import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate } from "@/lib/format";
 
-export default async function RecordsPage() {
+export default async function RecordsPage({ searchParams }: { searchParams: Promise<ListParams> }) {
+  const listParams = await searchParams;
   const supabase = await createClient();
 
   const [{ data: parRecords }, { data: icsRecords }] = await Promise.all([
-    supabase
+    allRows(supabase
       .from("par_records")
       .select(
         "*, assets(asset_id, asset_code, asset_name), accountable_officers(first_name, last_name)",
-      ),
-    supabase
+      ).order("par_id")),
+    allRows(supabase
       .from("ics_records")
       .select(
         "*, assets(asset_id, asset_code, asset_name), accountable_officers(first_name, last_name)",
-      ),
+      ).order("ics_id")),
   ]);
 
   const combined = [
@@ -53,6 +55,7 @@ export default async function RecordsPage() {
     })),
   ].sort((a, b) => (a.issueDate < b.issueDate ? 1 : -1));
 
+  const documentList = makeList(combined, listParams, "documentList", ["docNo","docType","asset.asset_name","asset.asset_code","officer.first_name","officer.last_name","remarks","issueDate"], ["Document type|docType"], ["Issue date|issueDate","Document no.|docNo","Asset name|asset.asset_name"]);
   return (
     <div className="space-y-6">
       <div>
@@ -65,7 +68,8 @@ export default async function RecordsPage() {
 
       <Card>
         <CardContent>
-          <div className="hidden overflow-x-auto md:block">
+          <div className="col-span-full min-w-0"><RecordListTools model={documentList} /></div>
+          <div className="hidden min-w-0 overflow-x-auto lg:block">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -79,8 +83,8 @@ export default async function RecordsPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {combined.length > 0 ? (
-                  combined.map((doc) => (
+                {documentList.rows.length > 0 ? (
+                  documentList.rows.map((doc) => (
                     <TableRow key={doc.id}>
                       <TableCell className="font-medium">{doc.docNo}</TableCell>
                       <TableCell>
@@ -102,7 +106,7 @@ export default async function RecordsPage() {
                         {doc.remarks ?? "—"}
                       </TableCell>
                       <TableCell className="text-right">
-                        <div className="flex justify-end gap-1">
+                        <div className="flex flex-wrap justify-end gap-1">
                           {doc.asset?.asset_id && (
                             <Button asChild variant="ghost" size="sm">
                               <Link href={`/dashboard/assets/${doc.asset.asset_id}/sticker`}>
@@ -134,9 +138,9 @@ export default async function RecordsPage() {
             </Table>
           </div>
 
-          <div className="space-y-3 md:hidden">
-            {combined.length > 0 ? (
-              combined.map((doc) => (
+          <div className="space-y-3 lg:hidden">
+            {documentList.rows.length > 0 ? (
+              documentList.rows.map((doc) => (
                 <div
                   key={doc.id}
                   className="rounded-lg border border-border/60 p-3"
@@ -174,7 +178,7 @@ export default async function RecordsPage() {
                       </div>
                     )}
                   </div>
-                  <div className="mt-3 flex justify-end gap-1 border-t border-border/60 pt-2">
+                  <div className="mt-3 flex flex-wrap justify-end gap-1 border-t border-border/60 pt-2">
                     {doc.asset?.asset_id && (
                       <Button asChild variant="ghost" size="sm">
                         <Link href={`/dashboard/assets/${doc.asset.asset_id}/sticker`}>

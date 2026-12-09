@@ -9,6 +9,22 @@ import type { FormActionState } from "@/hooks/use-form-success";
 
 export type AssetFormState = FormActionState;
 
+
+function validAssetCondition(formData: FormData) {
+
+  return [
+    "Brand New",
+    "Good",
+    "Fair",
+    "Poor",
+    "Needs Repair",
+    "Unserviceable"
+  ].includes(
+    String(formData.get("asset_condition") ?? "")
+  );
+
+}
+
 function parseAssetForm(formData: FormData): TablesInsert<"assets"> {
   const num = (key: string) => {
     const value = formData.get(key);
@@ -38,7 +54,57 @@ function parseAssetForm(formData: FormData): TablesInsert<"assets"> {
     maintenance_alert_days_before: num("maintenance_alert_days_before") ?? 30,
     assigned_office_id: num("assigned_office_id"),
     remarks: str("remarks"),
+    asset_condition: str("asset_condition"),
+    photo_path: str("photo_path"),
   };
+}
+
+function validAcquisition(
+  date: string,
+  costText: string
+) {
+
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    return false;
+  }
+
+  const d = new Date(date + "T00:00:00Z");
+
+  return (
+    Number.isFinite(d.getTime()) &&
+    d.toISOString().slice(0, 10) === date &&
+    /^(?:\d+(?:\.\d{0,2})?|\.\d{1,2})$/.test(costText) &&
+    Number.isFinite(Number(costText)) &&
+    Number(costText) >= 0
+  );
+}
+
+export async function previewAssetCode(
+  date: string,
+  cost: string
+): Promise<{ code: string } | { error: string }> {
+
+  await requireUser();
+
+  if (!validAcquisition(date, cost)) {
+    return { error: "Invalid acquisition details." };
+  }
+
+  const supabase = await createClient();
+
+  const { data, error } = await supabase.rpc(
+    "gso_preview_asset_code",
+    {
+      p_date: date,
+      p_cost: Number(cost),
+    }
+  );
+
+  if (error || !data) {
+    return { error: "Asset code preview unavailable." };
+  }
+
+  return { code: data };
 }
 
 export async function createAsset(
@@ -46,9 +112,50 @@ export async function createAsset(
   formData: FormData,
 ): Promise<AssetFormState> {
   await requireUser();
+  if (!validAssetCondition(formData)) {
+
+    return {
+      error: "Please select a valid asset condition."
+    };
+
+  }
+
   const supabase = await createClient();
 
-  const { error } = await supabase.from("assets").insert(parseAssetForm(formData));
+  const date = String(
+    formData.get("acquisition_date") ?? ""
+  );
+
+  const cost = String(
+    formData.get("acquisition_cost") ?? ""
+  );
+
+  if (!validAcquisition(date, cost)) {
+    return {
+      error: "Enter a valid acquisition date and cost (up to 2 decimal places)."
+    };
+  }
+
+  const check = await supabase.rpc(
+    "gso_preview_asset_code",
+    {
+      p_date: date,
+      p_cost: Number(cost)
+    }
+  );
+
+  if (check.error || !check.data) {
+    return {
+      error: "Asset code generator unavailable. Check the database setup."
+    };
+  }
+
+  const { error } = await supabase
+    .from("assets")
+    .insert({
+      ...parseAssetForm(formData),
+      asset_code: "",
+    });
 
   if (error) {
     return { error: error.message };
@@ -66,12 +173,25 @@ export async function updateAsset(
   formData: FormData,
 ): Promise<AssetFormState> {
   const profile = await requireUser();
+  if (!validAssetCondition(formData)) {
+
+    return {
+      error: "Please select a valid asset condition."
+    };
+
+  }
+
   const supabase = await createClient();
+
+  const { asset_code, ...editable } =
+    parseAssetForm(formData);
+
+  void asset_code;
 
   const { error } = await supabase
     .from("assets")
     .update({
-      ...parseAssetForm(formData),
+      ...editable,
 
       // EDIT TRACKING
       updated_by: profile.id,

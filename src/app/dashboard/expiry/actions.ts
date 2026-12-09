@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireUser } from "@/lib/supabase/auth";
+import { requireAdmin } from "@/lib/supabase/auth";
 import { createClient } from "@/lib/supabase/server";
 import { daysUntil } from "@/lib/format";
 
@@ -9,7 +9,7 @@ import { daysUntil } from "@/lib/format";
  * thresholds and creates a pending alert for each one that doesn't already have
  * one. Safe to run repeatedly (idempotent per asset + alert type). */
 export async function generateAlerts() {
-  await requireUser();
+  await requireAdmin();
   const supabase = await createClient();
 
   const { data: assets } = await supabase

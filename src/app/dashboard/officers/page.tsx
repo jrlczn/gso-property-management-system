@@ -1,3 +1,4 @@
+import { allRows, makeList, RecordListTools, type ListParams } from "@/components/record-list-tools";
 
 import { Pencil } from "lucide-react";
 import {
@@ -18,7 +19,8 @@ import { requireUser } from "@/lib/supabase/auth";
 import { createClient } from "@/lib/supabase/server";
 import { deleteOfficer } from "./actions";
 
-export default async function OfficersPage() {
+export default async function OfficersPage({ searchParams }: { searchParams: Promise<ListParams> }) {
+  const listParams = await searchParams;
   const profile = await requireUser();
 
   // Identify whether the logged-in user is an administrator.
@@ -28,18 +30,19 @@ export default async function OfficersPage() {
   const supabase = await createClient();
 
   const [{ data: offices }, { data: officers }] = await Promise.all([
-    supabase.from("offices").select("*").order("office_name"),
+    allRows(supabase.from("offices").select("*").order("office_name").order("office_id")),
 
-    supabase
+    allRows(supabase
       .from("accountable_officers")
       .select("*, offices(office_name)")
-      .order("last_name"),
+      .order("last_name").order("officer_id")),
   ]);
 
+  const officerList = makeList(officers, listParams, "officerList", ["first_name","last_name","employee_no","position","offices.office_name","contact_no","email","status"], ["Status|status","Office|offices.office_name"], ["Last name|last_name","First name|first_name","Employee no.|employee_no"]);
   return (
     <div className="space-y-6">
       {/* PAGE HEADER */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">
             Accountable Officers
@@ -61,8 +64,9 @@ export default async function OfficersPage() {
 
       <Card>
         <CardContent>
+          <div className="col-span-full min-w-0"><RecordListTools model={officerList} /></div>
           {/* DESKTOP TABLE */}
-          <div className="hidden overflow-x-auto md:block">
+          <div className="hidden min-w-0 overflow-x-auto lg:block">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -84,8 +88,8 @@ export default async function OfficersPage() {
               </TableHeader>
 
               <TableBody>
-                {officers && officers.length > 0 ? (
-                  officers.map((officer) => (
+                {officerList.rows.length > 0 ? (
+                  officerList.rows.map((officer) => (
                     <TableRow key={officer.officer_id}>
                       <TableCell>
                         <PhotoLightbox
@@ -125,7 +129,7 @@ export default async function OfficersPage() {
                       {/* ADMIN ACTIONS ONLY */}
                       {isAdmin && (
                         <TableCell className="text-right">
-                          <div className="flex justify-end gap-1">
+                          <div className="flex flex-wrap justify-end gap-1">
 
                             {/* EDIT OFFICER */}
                             <OfficerFormDialog
@@ -171,9 +175,9 @@ export default async function OfficersPage() {
           </div>
 
           {/* MOBILE CARDS */}
-          <div className="space-y-3 md:hidden">
-            {officers && officers.length > 0 ? (
-              officers.map((officer) => (
+          <div className="space-y-3 lg:hidden">
+            {officerList.rows.length > 0 ? (
+              officerList.rows.map((officer) => (
                 <div
                   key={officer.officer_id}
                   className="rounded-lg border border-border/60 p-3"
@@ -239,7 +243,7 @@ export default async function OfficersPage() {
 
                   {/* MOBILE ADMIN ACTIONS ONLY */}
                   {isAdmin && (
-                    <div className="mt-3 flex justify-end gap-1 border-t border-border/60 pt-2">
+                    <div className="mt-3 flex flex-wrap justify-end gap-1 border-t border-border/60 pt-2">
 
                       {/* EDIT OFFICER */}
                       <OfficerFormDialog
