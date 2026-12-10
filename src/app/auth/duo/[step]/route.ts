@@ -64,7 +64,7 @@ export async function GET(
       return go("/dashboard");
 
     } catch {
-
+      console.error("[GSO-DUO] CALLBACK FAILED");
       return go("/auth/duo/verify?failed=1");
 
     }
@@ -193,8 +193,8 @@ export async function POST(
     return NextResponse.redirect(url, 303);
 
   } catch {
-
-    return go("/auth/duo/verify?failed=1");
+      console.error("[GSO-DUO] BEGIN FAILED");
+      return go("/auth/duo/verify?failed=1");
 
   }
 
