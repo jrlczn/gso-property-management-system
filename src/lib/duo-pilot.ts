@@ -115,6 +115,7 @@ export async function beginDuo() {
   const current = await identity();
 
   if (!current) {
+    console.error("[GSO-DUO] LOGIN SESSION INVALID");
     throw Error("No eligible login session.");
   }
 
@@ -122,7 +123,9 @@ export async function beginDuo() {
 
   const client = duoClient();
 
-  await client.healthCheck();
+  console.info("[GSO-DUO] HEALTH CHECK STARTED");
+    await client.healthCheck();
+    console.info("[GSO-DUO] HEALTH CHECK PASSED");
 
   const state = client.generateState();
 
@@ -131,7 +134,9 @@ export async function beginDuo() {
     state
   );
 
-  const now = Date.now();
+  console.info("[GSO-DUO] AUTH URL CREATED");
+    console.info("[GSO-DUO] SIGNING PENDING SESSION");
+    const now = Date.now();
 
   const store = await cookies();
 
@@ -151,7 +156,8 @@ export async function beginDuo() {
     }
   );
 
-  return url;
+  console.info("[GSO-DUO] PENDING SESSION CREATED");
+    return url;
 
 }
 
@@ -179,6 +185,7 @@ export async function completeDuo(
     pending.state !== state ||
     typeof pending.startedAt !== "number"
   ) {
+    console.error("[GSO-DUO] CALLBACK SESSION INVALID");
     throw Error("Invalid or expired request.");
   }
 
@@ -187,7 +194,8 @@ export async function completeDuo(
     maxAge: 0
   });
 
-  const result =
+  console.info("[GSO-DUO] VERIFYING DUO RESPONSE");
+    const result =
     await duoClient()
       .exchangeAuthorizationCodeFor2FAResult(
         code,
@@ -201,7 +209,8 @@ export async function completeDuo(
     amr?: string[];
   };
 
-  const factor =
+  console.info("[GSO-DUO] DUO RESPONSE RECEIVED");
+    const factor =
     verified.auth_context?.factor;
 
   if (
@@ -217,6 +226,7 @@ export async function completeDuo(
     !["duo_push", "verified_duo_push"]
       .includes(factor ?? "")
   ) {
+    console.error("[GSO-DUO] FRESH PUSH VALIDATION FAILED");
     throw Error("Fresh Duo Push approval required.");
   }
 
