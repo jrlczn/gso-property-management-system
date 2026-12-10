@@ -192,10 +192,26 @@ export async function POST(
 
     return NextResponse.redirect(url, 303);
 
-  } catch {
-      console.error("[GSO-DUO] BEGIN FAILED");
-      return go("/auth/duo/verify?failed=1");
+  
+  } catch (error) {
+    const message =
+      error instanceof Error
+        ? error.message
+        : String(error);
 
+    console.error("[GSO-DUO] BEGIN FAILED", {
+      name:
+        error instanceof Error
+          ? error.name
+          : "UnknownError",
+      message: message.replace(
+        /(secret|token|authorization)\s*[:=]\s*[^,\s]+/gi,
+        "$1=[REDACTED]"
+      ),
+    });
+
+    return go("/auth/duo/verify?failed=1");
   }
+
 
 }
