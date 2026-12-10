@@ -202,30 +202,83 @@ export async function completeDuo(
         current.email
       );
 
-  const verified = result as unknown as {
-    auth_result?: { result?: string };
-    auth_context?: { factor?: string };
-    auth_time?: number;
-    amr?: string[];
-  };
 
   console.info("[GSO-DUO] DUO RESPONSE RECEIVED");
-    const factor =
-    verified.auth_context?.factor;
 
-  if (
-    verified.auth_result?.result !== "allow" ||
-    !Array.isArray(verified.amr) ||
-    !verified.amr.includes("mfa") ||
-    typeof verified.auth_time !== "number" ||
-    !Number.isFinite(verified.auth_time) ||
-    verified.auth_time * 1000 <
-      pending.startedAt - 5000 ||
-    verified.auth_time * 1000 >
-      Date.now() + 5000 ||
-    !["duo_push", "verified_duo_push"]
-      .includes(factor ?? "")
-  ) {
+  const verified = result as unknown as {
+    auth_result?: { result?: unknown };
+    auth_context?: {
+      factor?: unknown;
+      result?: unknown;
+      reason?: unknown;
+    };
+    auth_time?: unknown;
+    amr?: unknown;
+  };
+
+  const factor = verified.auth_context?.factor;
+  const authTime = verified.auth_time;
+  const amr = verified.amr;
+
+  const checks = {
+    authResultAllowed:
+      verified.auth_result?.result === "allow",
+
+    mfaPresent:
+      Array.isArray(amr) && amr.includes("mfa"),
+
+    authTimeIsValid:
+      typeof authTime === "number" &&
+      Number.isFinite(authTime),
+
+    authTimeAfterStart:
+      typeof authTime === "number" &&
+      Number.isFinite(authTime) &&
+      authTime * 1000 >= pending.startedAt - 5000,
+
+    authTimeNotInFuture:
+      typeof authTime === "number" &&
+      Number.isFinite(authTime) &&
+      authTime * 1000 <= Date.now() + 5000,
+
+    factorIsDuoPush:
+      typeof factor === "string" &&
+      ["duo_push", "verified_duo_push"].includes(factor)
+  };
+
+  console.info("[GSO-DUO] CLAIM VALIDATION", {
+    topLevelKeys: Object.keys(
+      result as unknown as Record<string, unknown>
+    ),
+    authResult:
+      typeof verified.auth_result?.result === "string"
+        ? verified.auth_result.result : null,
+    factor:
+      typeof factor === "string" ? factor : null,
+    contextResult:
+      typeof verified.auth_context?.result === "string"
+        ? verified.auth_context.result : null,
+    contextReason:
+      typeof verified.auth_context?.reason === "string"
+        ? verified.auth_context.reason : null,
+    amr: Array.isArray(amr)
+      ? amr.filter(value => typeof value === "string")
+      : null,
+    authTimeType: typeof authTime,
+    secondsSinceAuth:
+      typeof authTime === "number" &&
+      Number.isFinite(authTime)
+        ? Math.round(Date.now() / 1000 - authTime)
+        : null,
+    secondsFromStart:
+      typeof authTime === "number" &&
+      Number.isFinite(authTime)
+        ? Math.round(authTime - pending.startedAt / 1000)
+        : null,
+    checks
+  });
+
+  if (Object.values(checks).some(passed => !passed)) {
     console.error("[GSO-DUO] FRESH PUSH VALIDATION FAILED");
     throw Error("Fresh Duo Push approval required.");
   }
