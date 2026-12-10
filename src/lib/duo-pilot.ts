@@ -44,45 +44,106 @@ function duoClient() {
 
 }
 
+
 async function identity() {
 
   const supabase = await createClient();
 
   const {
     data: { user },
-    error
+    error: userError
   } = await supabase.auth.getUser();
 
-  if (
-    error ||
-    !user?.email ||
-    !duoRequired(user.email, user.app_metadata)
-  ) {
+  if (userError || !user?.email) {
+    console.error("[GSO-DUO] IDENTITY REJECTED", {
+      reason: userError
+        ? "SUPABASE_GET_USER_ERROR"
+        : "USER_OR_EMAIL_MISSING",
+      code: userError?.code ?? null,
+      status: userError?.status ?? null
+    });
+
     return null;
   }
 
-  const { data: profile } = await supabase
+  const required = duoRequired(
+    user.email,
+    user.app_metadata
+  );
+
+  if (!required) {
+    console.error("[GSO-DUO] IDENTITY REJECTED", {
+      reason: "DUO_NOT_REQUIRED"
+    });
+
+    return null;
+  }
+
+  const {
+    data: profile,
+    error: profileError
+  } = await supabase
     .from("profiles")
     .select("status, role")
     .eq("id", user.id)
     .single();
 
+  if (profileError || !profile) {
+    console.error("[GSO-DUO] IDENTITY REJECTED", {
+      reason: "PROFILE_LOOKUP_FAILED",
+      code: profileError?.code ?? null
+    });
+
+    return null;
+  }
+
+  if (profile.status !== "active") {
+    console.error("[GSO-DUO] IDENTITY REJECTED", {
+      reason: "PROFILE_NOT_ACTIVE",
+      status: profile.status
+    });
+
+    return null;
+  }
+
   if (
-    !profile ||
-    profile.status !== "active" ||
     !["admin", "staff", "accountable_officer"]
       .includes(profile.role)
   ) {
+    console.error("[GSO-DUO] IDENTITY REJECTED", {
+      reason: "ROLE_NOT_ALLOWED",
+      role: profile.role
+    });
+
     return null;
   }
 
   const claims = await supabase.auth.getClaims();
 
-  const sid = sessionId(claims.data?.claims);
+  if (claims.error) {
+    console.error("[GSO-DUO] IDENTITY REJECTED", {
+      reason: "JWT_CLAIMS_ERROR",
+      code: claims.error.code ?? null
+    });
 
-  if (claims.error || !sid) {
     return null;
   }
+
+  const claimData = claims.data?.claims;
+  const sid = sessionId(claimData);
+
+  if (!sid) {
+    console.error("[GSO-DUO] IDENTITY REJECTED", {
+      reason: "SESSION_ID_MISSING",
+      claimKeys: claimData
+        ? Object.keys(claimData)
+        : []
+    });
+
+    return null;
+  }
+
+  console.info("[GSO-DUO] IDENTITY VERIFIED");
 
   return {
     userId: user.id,
