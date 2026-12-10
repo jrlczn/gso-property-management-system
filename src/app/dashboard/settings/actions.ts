@@ -62,6 +62,7 @@ export async function createStaffAccount(
 
 
   const supabase = await createClient();
+  const admin = createAdminClient();
 
   let officerId: number | null = null;
 
@@ -106,28 +107,35 @@ export async function createStaffAccount(
     }
 
     const {
-      data: existing,
+      data: existingProfiles,
       error: existingError
-    } = await supabase
+    } = await admin
       .from("profiles")
       .select("id")
       .eq("accountable_officer_id", officerId)
-      .maybeSingle();
+      .limit(1);
 
     if (existingError) {
+      console.error(
+        "[GSO-PMS] Accountable Officer availability check failed:",
+        {
+          officerId,
+          code: existingError.code,
+          message: existingError.message,
+          details: existingError.details,
+          hint: existingError.hint,
+        },
+      );
 
       return {
-        error: "Unable to verify officer account availability."
+        error: "Unable to verify officer account availability. Please try again or check the server logs."
       };
-
     }
 
-    if (existing) {
-
+    if (existingProfiles?.length) {
       return {
         error: "This accountable officer already has a login account."
       };
-
     }
 
     fullName =
@@ -144,8 +152,6 @@ export async function createStaffAccount(
 
   }
 
-
-  const admin = createAdminClient();
 
   const needsRoleSetup = role !== "staff";
 
