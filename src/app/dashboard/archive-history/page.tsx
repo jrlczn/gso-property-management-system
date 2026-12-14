@@ -1,3 +1,4 @@
+import { restoreRecord } from "./actions";
 import { allRows, makeList, RecordListTools, type ListParams } from "@/components/record-list-tools";
 
 import Link from "next/link";
@@ -62,6 +63,28 @@ export default async function ArchiveHistoryPage({ searchParams }: { searchParam
     );
   }
 
+  const extraArchives = await Promise.all([
+    allRows(supabase.from("assets").select("asset_id, asset_name, archived_at, archive_reason").not("archived_at", "is", null).order("asset_id")),
+    allRows(supabase.from("categories").select("category_id, category_name, archived_at, archive_reason").not("archived_at", "is", null).order("category_id")),
+    allRows(supabase.from("offices").select("office_id, office_name, archived_at, archive_reason").not("archived_at", "is", null).order("office_id")),
+    allRows(supabase.from("accountable_officers").select("officer_id, first_name, last_name, archived_at, archive_reason").not("archived_at", "is", null).order("officer_id")),
+    allRows(supabase.from("team_members").select("id, name, archived_at, archive_reason").not("archived_at", "is", null).order("id")),
+    supabase.rpc("gso_archived_personnel"),
+    allRows(supabase.from("disposal").select("disposal_id, disposal_method, archived_at, archive_reason").not("archived_at", "is", null).order("disposal_id")),
+    allRows(supabase.from("alerts").select("alert_id, alert_message, archived_at, archive_reason").not("archived_at", "is", null).order("alert_id")),
+  ]);
+  const [a,c,o,f,t,p,d,al] = extraArchives;
+  const extra = [
+    ...(a.data ?? []).map(r => ({...r, id:r.asset_id, label:r.asset_name, table:"assets"})),
+    ...(c.data ?? []).map(r => ({...r, id:r.category_id, label:r.category_name, table:"categories"})),
+    ...(o.data ?? []).map(r => ({...r, id:r.office_id, label:r.office_name, table:"offices"})),
+    ...(f.data ?? []).map(r => ({...r, id:r.officer_id, label:r.first_name+" "+r.last_name, table:"accountable_officers"})),
+    ...(t.data ?? []).map(r => ({...r, label:r.name, table:"team_members"})),
+    ...(p.data ?? []).map(r => ({...r, table:"gso_office_personnel"})),
+    ...(d.data ?? []).map(r => ({...r,id:r.disposal_id,label:"Disposal #"+r.disposal_id+" · "+r.disposal_method,table:"disposal"})),
+    ...(al.data ?? []).map(r => ({...r, id:r.alert_id,label:r.alert_message,table:"alerts"})),
+  ];
+  const extraList = makeList(extra, listParams, "extraArchive", ["label","table","archive_reason"], ["Module|table"], ["Archived date|archived_at","Name|label"]);
   // MAP DOCUMENT NUMBERS
   const docByAssignment = new Map<
     number,
@@ -89,6 +112,14 @@ export default async function ArchiveHistoryPage({ searchParams }: { searchParam
   const archiveList = makeList((assignments ?? []).map(r => ({...r, docNo: docByAssignment.get(r.assignment_id)?.docNo})), listParams, "archiveList", ["assets.asset_name","assets.asset_code","docNo","offices.office_name","accountable_officers.first_name","accountable_officers.last_name","status","remarks","assigned_date"], ["Status|status","Department|offices.office_name"], ["Archived date|archived_at","Assigned date|assigned_date","Asset name|assets.asset_name","Document number|docNo","Status|status"]);
   return (
     <div className="space-y-6">
+      <Card><CardContent className="space-y-3 pt-5">
+        <h2 className="font-semibold">Archived master records</h2>
+        {extraArchives.some(r => r.error) && <p className="text-destructive">Some archive records could not be loaded.</p>}
+        <RecordListTools model={extraList} />
+        {!extraList.rows.length && <p className="text-sm text-muted-foreground">No archived master records.</p>}
+        {extraList.rows.map(r => <div key={r.table+":"+r.id} className="flex flex-wrap items-center justify-between gap-2 border-b py-2 text-sm"><div><p className="font-medium">{r.label}</p><p>{r.table.replaceAll("_"," ")} · {r.archive_reason ?? "No reason recorded"}</p><p>{r.archived_at && formatDate(r.archived_at)}</p></div><RestoreButton action={restoreRecord.bind(null,r.table,r.id)} /></div>)}
+      </CardContent></Card>
+
 
       {/* PAGE HEADER */}
       <div>
@@ -101,7 +132,7 @@ export default async function ArchiveHistoryPage({ searchParams }: { searchParam
         </div>
 
         <p className="mt-1 text-sm text-muted-foreground">
-          View and restore previously archived movement and issuance records.
+          View and restore archived master records and movement transactions.
         </p>
       </div>
 

@@ -26,6 +26,9 @@ export type Database = {
           photo_url: string | null
           position: string | null
           status: string
+          archived_at: string | null
+          archived_by: string | null
+          archive_reason: string | null
         }
         Insert: {
           contact_no?: string | null
@@ -38,6 +41,9 @@ export type Database = {
           photo_url?: string | null
           position?: string | null
           status?: string
+          archived_at?: string | null
+          archived_by?: string | null
+          archive_reason?: string | null
         }
         Update: {
           contact_no?: string | null
@@ -50,6 +56,9 @@ export type Database = {
           photo_url?: string | null
           position?: string | null
           status?: string
+          archived_at?: string | null
+          archived_by?: string | null
+          archive_reason?: string | null
         }
         Relationships: [
           {
@@ -73,6 +82,9 @@ export type Database = {
           alert_type: string
           asset_id: number
           status: string
+          archived_at: string | null
+          archived_by: string | null
+          archive_reason: string | null
         }
         Insert: {
           resolution_notes?: string | null;
@@ -85,6 +97,9 @@ export type Database = {
           alert_type: string
           asset_id: number
           status?: string
+          archived_at?: string | null
+          archived_by?: string | null
+          archive_reason?: string | null
         }
         Update: {
           resolution_notes?: string | null;
@@ -97,6 +112,9 @@ export type Database = {
           alert_type?: string
           asset_id?: number
           status?: string
+          archived_at?: string | null
+          archived_by?: string | null
+          archive_reason?: string | null
         }
         Relationships: [
           {
@@ -123,6 +141,8 @@ export type Database = {
           updated_by: string | null
           updated_by_name: string | null
           updated_by_role: string | null
+          archived_by: string | null
+          archive_reason: string | null
         }
         Insert: {
           archived_at?: string | null
@@ -138,6 +158,8 @@ export type Database = {
           updated_by?: string | null
           updated_by_name?: string | null
           updated_by_role?: string | null
+          archived_by?: string | null
+          archive_reason?: string | null
         }
         Update: {
           archived_at?: string | null
@@ -153,6 +175,8 @@ export type Database = {
           updated_by?: string | null
           updated_by_name?: string | null
           updated_by_role?: string | null
+          archived_by?: string | null
+          archive_reason?: string | null
         }
         Relationships: [
           {
@@ -215,6 +239,9 @@ export type Database = {
           useful_life_years: number
           warranty_alert_days_before: number
           warranty_expiry: string | null
+          archived_at: string | null
+          archived_by: string | null
+          archive_reason: string | null
         }
         Insert: {
           asset_condition?: string | null
@@ -245,6 +272,9 @@ export type Database = {
           useful_life_years?: number
           warranty_alert_days_before?: number
           warranty_expiry?: string | null
+          archived_at?: string | null
+          archived_by?: string | null
+          archive_reason?: string | null
         }
         Update: {
           asset_condition?: string | null
@@ -275,6 +305,9 @@ export type Database = {
           useful_life_years?: number
           warranty_alert_days_before?: number
           warranty_expiry?: string | null
+          archived_at?: string | null
+          archived_by?: string | null
+          archive_reason?: string | null
         }
         Relationships: [
           {
@@ -305,16 +338,25 @@ export type Database = {
           category_id: number
           category_name: string
           description: string | null
+          archived_at: string | null
+          archived_by: string | null
+          archive_reason: string | null
         }
         Insert: {
           category_id?: never
           category_name: string
           description?: string | null
+          archived_at?: string | null
+          archived_by?: string | null
+          archive_reason?: string | null
         }
         Update: {
           category_id?: never
           category_name?: string
           description?: string | null
+          archived_at?: string | null
+          archived_by?: string | null
+          archive_reason?: string | null
         }
         Relationships: []
       }
@@ -330,6 +372,9 @@ export type Database = {
           previous_status: string | null
           remarks: string | null
           status: string
+          archived_at: string | null
+          archived_by: string | null
+          archive_reason: string | null
         }
         Insert: {
           appraisal_value?: number | null
@@ -342,6 +387,9 @@ export type Database = {
           previous_status?: string | null
           remarks?: string | null
           status?: string
+          archived_at?: string | null
+          archived_by?: string | null
+          archive_reason?: string | null
         }
         Update: {
           appraisal_value?: number | null
@@ -354,6 +402,9 @@ export type Database = {
           previous_status?: string | null
           remarks?: string | null
           status?: string
+          archived_at?: string | null
+          archived_by?: string | null
+          archive_reason?: string | null
         }
         Relationships: [
           {
@@ -438,6 +489,9 @@ export type Database = {
           remarks: string | null
           service_provider: string | null
           status: string
+          archived_at: string | null
+          archived_by: string | null
+          archive_reason: string | null
         }
         Insert: {
           asset_id: number
@@ -449,6 +503,9 @@ export type Database = {
           remarks?: string | null
           service_provider?: string | null
           status?: string
+          archived_at?: string | null
+          archived_by?: string | null
+          archive_reason?: string | null
         }
         Update: {
           asset_id?: number
@@ -460,6 +517,9 @@ export type Database = {
           remarks?: string | null
           service_provider?: string | null
           status?: string
+          archived_at?: string | null
+          archived_by?: string | null
+          archive_reason?: string | null
         }
         Relationships: [
           {
@@ -474,21 +534,33 @@ export type Database = {
       offices: {
         Row: {
           location: string | null
+          phone_number: string | null
           office_head: string | null
           office_id: number
           office_name: string
+          archived_at: string | null
+          archived_by: string | null
+          archive_reason: string | null
         }
         Insert: {
           location?: string | null
+          phone_number?: string | null
           office_head?: string | null
           office_id?: never
           office_name: string
+          archived_at?: string | null
+          archived_by?: string | null
+          archive_reason?: string | null
         }
         Update: {
           location?: string | null
+          phone_number?: string | null
           office_head?: string | null
           office_id?: never
           office_name?: string
+          archived_at?: string | null
+          archived_by?: string | null
+          archive_reason?: string | null
         }
         Relationships: []
       }
@@ -562,6 +634,9 @@ export type Database = {
           id: string
           role: string
           status: string
+          archived_at: string | null
+          archived_by: string | null
+          archive_reason: string | null
         }
         Insert: {
           created_at?: string
@@ -570,6 +645,9 @@ export type Database = {
           id: string
           role?: string
           status?: string
+          archived_at?: string | null
+          archived_by?: string | null
+          archive_reason?: string | null
         }
         Update: {
           created_at?: string
@@ -578,6 +656,9 @@ export type Database = {
           id?: string
           role?: string
           status?: string
+          archived_at?: string | null
+          archived_by?: string | null
+          archive_reason?: string | null
         }
         Relationships: []
       }
@@ -616,6 +697,9 @@ export type Database = {
           sex: string
           sort_order: number
           year_level: string
+          archived_at: string | null
+          archived_by: string | null
+          archive_reason: string | null
         }
         Insert: {
           address: string
@@ -630,6 +714,9 @@ export type Database = {
           sex: string
           sort_order?: number
           year_level: string
+          archived_at?: string | null
+          archived_by?: string | null
+          archive_reason?: string | null
         }
         Update: {
           address?: string
@@ -644,6 +731,9 @@ export type Database = {
           sex?: string
           sort_order?: number
           year_level?: string
+          archived_at?: string | null
+          archived_by?: string | null
+          archive_reason?: string | null
         }
         Relationships: []
       }
@@ -652,6 +742,9 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      gso_archived_personnel: { Args: Record<PropertyKey, never>; Returns: { id: number; label: string; archived_at: string | null; archive_reason: string | null }[] };
+      gso_set_archive: { Args: { p_table: string; p_id: number; p_archive: boolean; p_reason?: string }; Returns: boolean };
+      gso_edit_personnel: { Args: { p_id: number; p_name: string; p_employee_no: string; p_position: string }; Returns: boolean };
       is_active_user: { Args: never; Returns: boolean }
       is_admin: { Args: never; Returns: boolean }
     }

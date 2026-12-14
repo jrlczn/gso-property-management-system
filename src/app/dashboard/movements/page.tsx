@@ -16,7 +16,6 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/status-badge";
 import { MovementFormDialog } from "@/components/movement-form-dialog";
-import { DeleteButton } from "@/components/delete-button";
 import { ArchiveButton } from "@/components/archive-button";
 
 import { createClient } from "@/lib/supabase/server";
@@ -25,7 +24,6 @@ import { formatDate } from "@/lib/format";
 
 import {
   archiveMovement,
-  deleteMovement,
 } from "@/app/dashboard/movements/actions";
 
 function getEditorLabel(
@@ -54,16 +52,14 @@ export default async function MovementsPage({ searchParams }: { searchParams: Pr
   const supabase = await createClient();
 
   // GET MOVEMENT RECORDS
-  // Staff only sees records that are not archived.
+  // Both roles see active movement records only.
   let assignmentsQuery = supabase
     .from("asset_assignments")
     .select(
       "*, assets(asset_code, asset_name), accountable_officers(first_name, last_name), offices(office_name)",
     );
 
-  if (profile.role === "staff") {
-    assignmentsQuery = assignmentsQuery.is("archived_at", null);
-  }
+  assignmentsQuery = assignmentsQuery.is("archived_at", null);
 
   const [
     { data: assignments },
@@ -77,18 +73,18 @@ export default async function MovementsPage({ searchParams }: { searchParams: Pr
 
     allRows(supabase
       .from("assets")
-      .select("*")
+      .select("*").is("archived_at", null)
       .neq("status", "disposed")
       .order("asset_name").order("asset_id")),
 
     allRows(supabase
       .from("accountable_officers")
-      .select("*")
+      .select("*").is("archived_at", null)
       .eq("status", "active").order("officer_id")),
 
     allRows(supabase
       .from("offices")
-      .select("*")
+      .select("*").is("archived_at", null)
       .order("office_name").order("office_id")),
 
     allRows(supabase
@@ -285,16 +281,8 @@ export default async function MovementsPage({ searchParams }: { searchParams: Pr
                               }
                             />
 
-                            {/* ADMIN: DELETE | STAFF: ARCHIVE */}
-                            {profile.role === "admin" ? (
-                              <DeleteButton
-                                action={deleteMovement.bind(
-                                  null,
-                                  row.assignment_id,
-                                )}
-                                confirmMessage="Are you sure you want to permanently delete this transaction? This action cannot be undone."
-                              />
-                            ) : profile.role === "staff" ? (
+                            {/* ADMIN / STAFF: ARCHIVE */}
+                            {(
                               <ArchiveButton
                                 action={archiveMovement.bind(
                                   null,
@@ -302,7 +290,7 @@ export default async function MovementsPage({ searchParams }: { searchParams: Pr
                                 )}
                                 confirmMessage="Are you sure you want to archive this transaction? The record will remain stored in the system."
                               />
-                            ) : null}
+                            )}
 
                             {/* PRINT STICKER */}
                             {row.status !== "returned" && (
@@ -495,16 +483,8 @@ export default async function MovementsPage({ searchParams }: { searchParams: Pr
                         }
                       />
 
-                      {/* ADMIN: DELETE | STAFF: ARCHIVE */}
-                      {profile.role === "admin" ? (
-                        <DeleteButton
-                          action={deleteMovement.bind(
-                            null,
-                            row.assignment_id,
-                          )}
-                          confirmMessage="Are you sure you want to permanently delete this transaction? This action cannot be undone."
-                        />
-                      ) : profile.role === "staff" ? (
+                      {/* ADMIN / STAFF: ARCHIVE */}
+                      {(
                         <ArchiveButton
                           action={archiveMovement.bind(
                             null,
@@ -513,7 +493,7 @@ export default async function MovementsPage({ searchParams }: { searchParams: Pr
                           confirmMessage="Are you sure you want to archive this transaction? The record will remain stored in the system."
                           showLabel
                         />
-                      ) : null}
+                      )}
 
                       {/* PRINT STICKER */}
                       {row.status !== "returned" && (

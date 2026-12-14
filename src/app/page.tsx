@@ -8,7 +8,7 @@ import { createClient } from "@/lib/supabase/server";
 export default async function HomePage() {
   const supabase = await createClient();
   const [{ data: teamMembers }, { data: siteSettings }] = await Promise.all([
-    supabase.from("team_members").select("*").order("sort_order", { ascending: true }),
+    supabase.from("team_members").select("*").is("archived_at", null).order("sort_order", { ascending: true }),
     supabase.from("site_settings").select("logo_url").eq("id", true).maybeSingle(),
   ]);
 

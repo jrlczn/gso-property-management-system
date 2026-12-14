@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Archive } from "lucide-react";
 import { toast } from "sonner";
@@ -11,29 +12,30 @@ type ArchiveResult = {
 };
 
 type ArchiveButtonProps = {
-  action: () => Promise<ArchiveResult>;
+  action: (reason: string) => Promise<ArchiveResult>;
   confirmMessage?: string;
   showLabel?: boolean;
 };
 
 export function ArchiveButton({
   action,
-  confirmMessage = "Are you sure you want to archive this transaction?",
+  confirmMessage = "Are you sure you want to archive this record?",
   showLabel = false,
 }: ArchiveButtonProps) {
+  const router = useRouter();
   const [isPending, setIsPending] = useState(false);
 
   async function handleArchive() {
     if (isPending) return;
 
-    const confirmed = window.confirm(confirmMessage);
-
-    if (!confirmed) return;
+    const reason = window.prompt(confirmMessage + "\nEnter an archive reason (3–500 characters):")?.trim();
+    if (!reason) return;
+    if (reason.length < 3 || reason.length > 500) { toast.error("Enter 3–500 characters."); return; }
 
     setIsPending(true);
 
     try {
-      const result = await action();
+      const result = await action(reason);
 
       if (result.error) {
         toast.error(result.error);
@@ -41,10 +43,10 @@ export function ArchiveButton({
       }
 
       if (result.success) {
-        toast.success("Transaction archived successfully.");
+        toast.success("Record archived successfully."); router.refresh();
       }
     } catch {
-      toast.error("Failed to archive transaction.");
+      toast.error("Failed to archive record.");
     } finally {
       setIsPending(false);
     }
@@ -55,8 +57,8 @@ export function ArchiveButton({
       type="button"
       variant="ghost"
       size={showLabel ? "sm" : "icon-sm"}
-      title="Archive transaction"
-      aria-label="Archive transaction"
+      title="Archive record"
+      aria-label="Archive record"
       onClick={handleArchive}
       disabled={isPending}
     >

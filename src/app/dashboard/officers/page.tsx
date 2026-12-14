@@ -12,12 +12,12 @@ import {
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { OfficerFormDialog } from "@/components/officer-form-dialog";
-import { DeleteButton } from "@/components/delete-button";
+import { ArchiveButton } from "@/components/archive-button";
 import { StatusBadge } from "@/components/status-badge";
 import { PhotoLightbox } from "@/components/photo-lightbox";
 import { requireUser } from "@/lib/supabase/auth";
 import { createClient } from "@/lib/supabase/server";
-import { deleteOfficer } from "./actions";
+import { archiveOfficer } from "./actions";
 
 export default async function OfficersPage({ searchParams }: { searchParams: Promise<ListParams> }) {
   const listParams = await searchParams;
@@ -30,11 +30,11 @@ export default async function OfficersPage({ searchParams }: { searchParams: Pro
   const supabase = await createClient();
 
   const [{ data: offices }, { data: officers }] = await Promise.all([
-    allRows(supabase.from("offices").select("*").order("office_name").order("office_id")),
+    allRows(supabase.from("offices").select("*").is("archived_at", null).order("office_name").order("office_id")),
 
     allRows(supabase
       .from("accountable_officers")
-      .select("*, offices(office_name)")
+      .select("*, offices(office_name)").is("archived_at", null)
       .order("last_name").order("officer_id")),
   ]);
 
@@ -148,12 +148,12 @@ export default async function OfficersPage({ searchParams }: { searchParams: Pro
                             />
 
                             {/* DELETE OFFICER */}
-                            <DeleteButton
-                              action={deleteOfficer.bind(
+                            <ArchiveButton
+                              action={archiveOfficer.bind(
                                 null,
                                 officer.officer_id,
                               )}
-                              confirmMessage={`Delete officer "${officer.first_name} ${officer.last_name}"? This cannot be undone.`}
+                              confirmMessage={`Archive officer "${officer.first_name} ${officer.last_name}"? The record will be preserved.`}
                             />
                           </div>
                         </TableCell>
@@ -262,12 +262,12 @@ export default async function OfficersPage({ searchParams }: { searchParams: Pro
                       />
 
                       {/* DELETE OFFICER */}
-                      <DeleteButton
-                        action={deleteOfficer.bind(
+                      <ArchiveButton
+                        action={archiveOfficer.bind(
                           null,
                           officer.officer_id,
                         )}
-                        confirmMessage={`Delete officer "${officer.first_name} ${officer.last_name}"? This cannot be undone.`}
+                        confirmMessage={`Archive officer "${officer.first_name} ${officer.last_name}"? The record will be preserved.`}
                       />
                     </div>
                   )}

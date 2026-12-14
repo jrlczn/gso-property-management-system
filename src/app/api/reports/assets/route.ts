@@ -42,7 +42,7 @@ export async function GET(request: Request) {
 
   let query = supabase
     .from("assets")
-    .select("*, categories(category_name)")
+    .select("*, categories(category_name)").is("archived_at", null)
     .order("asset_code");
 
   if (categoryId) {

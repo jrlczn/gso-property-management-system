@@ -12,12 +12,12 @@ import {
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { AssetFormDialog } from "@/components/asset-form-dialog";
-import { DeleteButton } from "@/components/delete-button";
+import { ArchiveButton } from "@/components/archive-button";
 import { StatusBadge } from "@/components/status-badge";
 import { requireUser } from "@/lib/supabase/auth";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate } from "@/lib/format";
-import { deleteAsset } from "./actions";
+import { archiveAsset } from "./actions";
 function getEditorLabel(
   name: string | null,
   role: string | null,
@@ -44,17 +44,17 @@ export default async function AssetsPage({
   searchParams: Promise<ListParams>;
 }) {
   const listParams = await searchParams;
-  const profile = await requireUser();
+  await requireUser();
   const supabase = await createClient();
 
   const [{ data: categories }, { data: offices }] = await Promise.all([
-    allRows(supabase.from("categories").select("*").order("category_name").order("category_id")),
-    allRows(supabase.from("offices").select("*").order("office_name").order("office_id")),
+    allRows(supabase.from("categories").select("*").is("archived_at", null).order("category_name").order("category_id")),
+    allRows(supabase.from("offices").select("*").is("archived_at", null).order("office_name").order("office_id")),
   ]);
 
   const query = supabase
     .from("assets")
-    .select("*, categories(category_name)")
+    .select("*, categories(category_name)").is("archived_at", null)
     .order("created_at", { ascending: false });
 
   const { data: assets } = await allRows(query.order("asset_id"));
@@ -216,12 +216,11 @@ assetList.rows.map((asset) => (
           }
         />
 
-        {profile.role === "admin" && (
-          <DeleteButton
-            action={deleteAsset.bind(null, asset.asset_id)}
-            confirmMessage={`Delete asset "${asset.asset_name}"? This cannot be undone.`}
+        <ArchiveButton
+            action={archiveAsset.bind(null, asset.asset_id)}
+            confirmMessage={`Archive asset "${asset.asset_name}"? The record will be preserved.`}
           />
-        )}
+        
       </div>
     </TableCell>
   </TableRow>
@@ -346,12 +345,11 @@ assetList.rows.map((asset) => (
                         </Button>
                       }
                     />
-                    {profile.role === "admin" && (
-                      <DeleteButton
-                        action={deleteAsset.bind(null, asset.asset_id)}
-                        confirmMessage={`Delete asset "${asset.asset_name}"? This cannot be undone.`}
+                    <ArchiveButton
+                        action={archiveAsset.bind(null, asset.asset_id)}
+                        confirmMessage={`Archive asset "${asset.asset_name}"? The record will be preserved.`}
                       />
-                    )}
+                    
                   </div>
                 </div>
               ))

@@ -3,7 +3,6 @@
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/supabase/auth";
 import { createClient } from "@/lib/supabase/server";
-import { blockedMessage, deleteErrorMessage } from "@/lib/delete-messages";
 import type { TablesInsert } from "@/lib/supabase/database.types";
 import type { FormActionState } from "@/hooks/use-form-success";
 
@@ -214,89 +213,8 @@ export async function updateAsset(
 }
 
 
-export async function deleteAsset(assetId: number) {
-  const profile = await requireUser();
-  if (profile.role !== "admin") {
-    return { error: "Only administrators can delete assets." };
-  }
-
-  const supabase = await createClient();
-
-  const { data: asset } = await supabase
-    .from("assets")
-    .select("asset_code, asset_name")
-    .eq("asset_id", assetId)
-    .maybeSingle();
-  const label = asset ? `${asset.asset_code} - ${asset.asset_name}` : "This asset";
-  const advice =
-    "An asset with history must stay on record. To take it out of service, use Disposal instead of deleting it.";
-
-  const [movements, par, ics, disposals, maintenance] = await Promise.all([
-    supabase
-      .from("asset_assignments")
-      .select("*", { count: "exact", head: true })
-      .eq("asset_id", assetId),
-    supabase
-      .from("par_records")
-      .select("*", { count: "exact", head: true })
-      .eq("asset_id", assetId),
-    supabase
-      .from("ics_records")
-      .select("*", { count: "exact", head: true })
-      .eq("asset_id", assetId),
-    supabase
-      .from("disposal")
-      .select("*", { count: "exact", head: true })
-      .eq("asset_id", assetId),
-    supabase
-      .from("maintenance")
-      .select("*", { count: "exact", head: true })
-      .eq("asset_id", assetId),
-  ]);
-
-  const blocked = blockedMessage(
-    label,
-    [
-      {
-        count: movements.count,
-        singular: "movement record",
-        plural: "movement records",
-      },
-      { count: par.count, singular: "PAR record", plural: "PAR records" },
-      { count: ics.count, singular: "ICS record", plural: "ICS records" },
-      {
-        count: disposals.count,
-        singular: "disposal record",
-        plural: "disposal records",
-      },
-      {
-        count: maintenance.count,
-        singular: "maintenance record",
-        plural: "maintenance records",
-      },
-    ],
-    advice,
-  );
-  if (blocked) return { error: blocked };
-
-  // Alerts are automatic notices (such as expiry reminders) that belong to
-  // the asset and cannot be removed from the Alerts page, so they are cleared
-  // together with the asset instead of blocking the delete.
-  const { error: alertsError } = await supabase
-    .from("alerts")
-    .delete()
-    .eq("asset_id", assetId);
-  if (alertsError) {
-    return { error: deleteErrorMessage(alertsError, label, advice) };
-  }
-
-  const { error } = await supabase.from("assets").delete().eq("asset_id", assetId);
-
-  if (error) {
-    return { error: deleteErrorMessage(error, label, advice) };
-  }
-
-  revalidatePath("/dashboard/assets");
-  revalidatePath("/dashboard");
-  return undefined;
+export async function archiveAsset(assetId: number, reason: string) {
+  const { archiveRecord } = await import("@/app/dashboard/archive-history/actions");
+  return archiveRecord("assets", assetId, reason);
 }
+

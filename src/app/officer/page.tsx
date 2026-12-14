@@ -1,3 +1,4 @@
+import { ArchiveButton } from "@/components/archive-button";
 import {
   Boxes,
   Users,
@@ -22,7 +23,7 @@ import {
 
 import {
   addOfficePersonnel,
-  assignOfficeAsset
+  assignOfficeAsset, editOfficePersonnel, archiveOfficePersonnel
 } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -698,7 +699,7 @@ export default async function OfficerDashboard({
                   <th className="p-3">Full Name</th>
                   <th className="p-3">Employee No.</th>
                   <th className="p-3">Position</th>
-                  <th className="p-3">My Assets Assigned</th>
+                  <th className="p-3">My Assets Assigned</th><th className="p-3">Actions</th>
 
                 </tr>
 
@@ -736,7 +737,7 @@ export default async function OfficerDashboard({
                       }
 
                     </td>
-
+                    <td className="p-3"><details><summary className="cursor-pointer">Edit</summary><OfficerActionForm submitAction={editOfficePersonnel.bind(null,person.personnel_id)} submitLabel="Save changes"><label className="block">Name<input required name="full_name" defaultValue={person.full_name} className="block w-full rounded border p-2" /></label><label className="block">Employee number<input name="employee_no" defaultValue={person.employee_no ?? ""} className="block w-full rounded border p-2" /></label><label className="block">Position<input name="position" defaultValue={person.position ?? ""} className="block w-full rounded border p-2" /></label></OfficerActionForm></details><ArchiveButton action={archiveOfficePersonnel.bind(null,person.personnel_id)} showLabel /></td>
                   </tr>
 
                 ))}

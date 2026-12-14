@@ -25,7 +25,7 @@ export default async function ExpiryPage({ searchParams }: { searchParams: Promi
 
   const { data: assets } = await allRows(supabase
     .from("assets")
-    .select("*, categories(category_name)")
+    .select("*, categories(category_name)").is("archived_at", null)
     .neq("status", "disposed")
     .order("expiration_date", { ascending: true, nullsFirst: false }).order("asset_id"));
 

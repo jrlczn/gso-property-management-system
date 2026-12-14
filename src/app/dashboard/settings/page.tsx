@@ -11,7 +11,7 @@ import {
 import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { StatusBadge } from "@/components/status-badge";
-import { DeleteButton } from "@/components/delete-button";
+import { ArchiveButton } from "@/components/archive-button";
 import { CreateStaffDialog } from "@/components/create-staff-dialog";
 import { UserRowActions } from "@/components/user-row-actions";
 import { CategoryFormDialog } from "@/components/category-form-dialog";
@@ -21,7 +21,7 @@ import { BrandingForm } from "@/components/branding-form";
 import { PhotoLightbox } from "@/components/photo-lightbox";
 import { requireAdmin } from "@/lib/supabase/auth";
 import { createClient } from "@/lib/supabase/server";
-import { deleteCategory, deleteOffice, deleteTeamMember } from "./actions";
+import { archiveCategory, archiveOffice, archiveTeamMember } from "./actions";
 
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<ListParams> }) {
   const listParams = await searchParams;
@@ -36,21 +36,21 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
     { data: siteSettings },
   ] = await Promise.all([
     allRows(supabase.from("profiles").select("*").order("created_at").order("id")),
-    allRows(supabase.from("categories").select("*").order("category_name").order("category_id")),
-    allRows(supabase.from("offices").select("*").order("office_name").order("office_id")),
-    allRows(supabase.from("team_members").select("*").order("sort_order").order("id")),
+    allRows(supabase.from("categories").select("*").is("archived_at", null).order("category_name").order("category_id")),
+    allRows(supabase.from("offices").select("*").is("archived_at", null).order("office_name").order("office_id")),
+    allRows(supabase.from("team_members").select("*").is("archived_at", null).order("sort_order").order("id")),
     supabase.from("site_settings").select("*").eq("id", true).maybeSingle(),
   ]);
 
   const tab = typeof listParams.tab === "string" && ["users","categories","offices","team","branding"].includes(listParams.tab) ? listParams.tab : "users";
   const userList = makeList(users, listParams, "userList", ["full_name","email","role","status"], ["Role|role","Status|status"], ["Name|full_name","Email|email","Created date|created_at"], "users");
   const categoryList = makeList((categories ?? []).map(r => ({...r, detail: r.description?.trim() ? "With description" : "Without description"})), listParams, "categoryList", ["category_name","description"], ["Description|detail"], ["Name|category_name","ID|category_id"], "categories");
-  const officeList = makeList((offices ?? []).map(r => ({...r, headState: r.office_head?.trim() ? "With office head" : "Without office head"})), listParams, "officeList", ["office_name","office_head","location"], ["Location|location","Office head|headState"], ["Office name|office_name","Office head|office_head"], "offices");
+  const officeList = makeList((offices ?? []).map(r => ({...r, headState: r.office_head?.trim() ? "With office head" : "Without office head"})), listParams, "officeList", ["office_name","office_head","phone_number"], ["Phone number|phone_number","Office head|headState"], ["Office name|office_name","Office head|office_head"], "offices");
   const teamList = makeList(teamMembers, listParams, "teamList", ["name","year_level","course","email"], ["Year level|year_level","Course|course"], ["Name|name","Display order|sort_order"], "team");
   const officerResult = await loadOfficerRows(
     supabase
       .from("accountable_officers")
-      .select("officer_id, first_name, last_name, office_id")
+      .select("officer_id, first_name, last_name, office_id").is("archived_at", null)
       .eq("status", "active")
       .not("office_id", "is", null)
       .order("officer_id")
@@ -178,9 +178,10 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                           {c.description ?? "—"}
                         </TableCell>
                         <TableCell className="text-right">
-                          <DeleteButton
-                            action={deleteCategory.bind(null, c.category_id)}
-                            confirmMessage={`Delete category "${c.category_name}"?`}
+                          <CategoryFormDialog record={c} />
+                          <ArchiveButton
+                            action={archiveCategory.bind(null, c.category_id)}
+                            confirmMessage={`Archive category "${c.category_name}"?`}
                           />
                         </TableCell>
                       </TableRow>
@@ -210,7 +211,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                   <TableRow>
                     <TableHead>Name</TableHead>
                     <TableHead>Head</TableHead>
-                    <TableHead>Location</TableHead>
+                    <TableHead>Phone Number</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -220,11 +221,12 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                       <TableRow key={o.office_id}>
                         <TableCell className="font-medium">{o.office_name}</TableCell>
                         <TableCell>{o.office_head ?? "—"}</TableCell>
-                        <TableCell>{o.location ?? "—"}</TableCell>
+                        <TableCell>{o.phone_number ?? "—"}</TableCell>
                         <TableCell className="text-right">
-                          <DeleteButton
-                            action={deleteOffice.bind(null, o.office_id)}
-                            confirmMessage={`Delete office "${o.office_name}"?`}
+                          <OfficeFormDialog record={o} />
+                          <ArchiveButton
+                            action={archiveOffice.bind(null, o.office_id)}
+                            confirmMessage={`Archive office "${o.office_name}"?`}
                           />
                         </TableCell>
                       </TableRow>
@@ -279,8 +281,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                               member={m}
                               nextSortOrder={m.sort_order}
                             />
-                            <DeleteButton
-                              action={deleteTeamMember.bind(null, m.id)}
+                            <ArchiveButton
+                              action={archiveTeamMember.bind(null, m.id)}
                               confirmMessage={`Remove "${m.name}" from the homepage?`}
                             />
                           </div>

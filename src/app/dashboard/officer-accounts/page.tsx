@@ -62,7 +62,7 @@ export default async function OfficerAccountsPage({
     allRows(
       supabase
         .from("offices")
-        .select("office_id, office_name")
+        .select("office_id, office_name").is("archived_at", null)
         .order("office_id")
     )
 

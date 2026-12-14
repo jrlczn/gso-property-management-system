@@ -42,7 +42,7 @@ export async function GET(request: Request) {
 
   let query = supabase
     .from("disposal")
-    .select("*, assets!inner(asset_code, asset_name, category_id)")
+    .select("*, assets!inner(asset_code, asset_name, category_id)").is("archived_at", null)
     .order("disposal_date", { ascending: false });
 
   if (categoryId) {

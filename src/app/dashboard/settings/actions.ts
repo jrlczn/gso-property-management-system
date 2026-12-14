@@ -4,7 +4,6 @@ import { revalidatePath, updateTag } from "next/cache";
 import { requireAdmin } from "@/lib/supabase/auth";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { blockedMessage, deleteErrorMessage } from "@/lib/delete-messages";
 import type { FormActionState } from "@/hooks/use-form-success";
 
 
@@ -372,7 +371,8 @@ export async function updateUserStatus(
   userId: string,
   status: "active" | "inactive",
 ) {
-  await requireAdmin();
+  const me = await requireAdmin();
+  if (me.id === userId) return { error: "You cannot deactivate your own account." };
   const supabase = await createClient();
 
   const { error } = await supabase
@@ -385,57 +385,11 @@ export async function updateUserStatus(
   return undefined;
 }
 
-export async function deleteUserAccount(userId: string) {
-  const me = await requireAdmin();
-  if (me.id === userId) {
-    return { error: "You can't delete the account you are logged in with." };
-  }
-
-  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
-    return {
-      error:
-        "SUPABASE_SERVICE_ROLE_KEY is not configured on the server. Add it to .env.local (get it from Supabase Dashboard > Project Settings > API Keys) to enable account deletion.",
-    };
-  }
-
-  const supabase = await createClient();
-  const { data: target } = await supabase
-    .from("profiles")
-    .select("full_name, email")
-    .eq("id", userId)
-    .maybeSingle();
-  const label = target?.full_name || target?.email || "This account";
-
-  // Every PAR / ICS keeps the name of the user who issued it, so an account
-  // that issued any cannot be removed - it can only be deactivated.
-  const [par, ics] = await Promise.all([
-    supabase
-      .from("par_records")
-      .select("*", { count: "exact", head: true })
-      .eq("issued_by", userId),
-    supabase
-      .from("ics_records")
-      .select("*", { count: "exact", head: true })
-      .eq("issued_by", userId),
-  ]);
-  const issued = (par.count ?? 0) + (ics.count ?? 0);
-  if (issued > 0) {
-    return {
-      error: `"${label}" can't be deleted because this account issued ${issued} PAR/ICS ${issued === 1 ? "record" : "records"}, and those must stay on file. Use Deactivate instead to stop this account from logging in.`,
-    };
-  }
-
-  const admin = createAdminClient();
-  const { error } = await admin.auth.admin.deleteUser(userId);
-  if (error) {
-    return {
-      error: `"${label}" could not be deleted (${error.message}). Use Deactivate instead if you only need to stop this account from logging in.`,
-    };
-  }
-
-  revalidatePath("/dashboard/settings");
-  return undefined;
+export async function deleteUserAccount(_userId: string) {
+  await requireAdmin();
+  return { error: "Permanent deletion disabled. Deactivate the account instead." };
 }
+
 
 export async function createCategory(
   _prevState: FormActionState,
@@ -454,39 +408,11 @@ export async function createCategory(
   return { success: true };
 }
 
-export async function deleteCategory(categoryId: number) {
-  await requireAdmin();
-  const supabase = await createClient();
-
-  const { data: category } = await supabase
-    .from("categories")
-    .select("category_name")
-    .eq("category_id", categoryId)
-    .maybeSingle();
-  const label = category?.category_name ?? "This category";
-  const advice = "Change those assets to another category first.";
-
-  const assets = await supabase
-    .from("assets")
-    .select("*", { count: "exact", head: true })
-    .eq("category_id", categoryId);
-
-  const blocked = blockedMessage(
-    label,
-    [{ count: assets.count, singular: "asset", plural: "assets" }],
-    advice,
-  );
-  if (blocked) return { error: blocked };
-
-  const { error } = await supabase
-    .from("categories")
-    .delete()
-    .eq("category_id", categoryId);
-  if (error) return { error: deleteErrorMessage(error, label, advice) };
-
-  revalidatePath("/dashboard/settings");
-  return undefined;
+export async function archiveCategory(categoryId: number, reason: string) {
+  const { archiveRecord } = await import("@/app/dashboard/archive-history/actions");
+  return archiveRecord("categories", categoryId, reason);
 }
+
 
 export async function createOffice(
   _prevState: FormActionState,
@@ -498,7 +424,7 @@ export async function createOffice(
   const { error } = await supabase.from("offices").insert({
     office_name: formData.get("office_name") as string,
     office_head: (formData.get("office_head") as string) || null,
-    location: (formData.get("location") as string) || null,
+    phone_number: (formData.get("phone_number") as string | null)?.trim() || null,
   });
   if (error) return { error: error.message };
 
@@ -506,55 +432,11 @@ export async function createOffice(
   return { success: true };
 }
 
-export async function deleteOffice(officeId: number) {
-  await requireAdmin();
-  const supabase = await createClient();
-
-  const { data: office } = await supabase
-    .from("offices")
-    .select("office_name")
-    .eq("office_id", officeId)
-    .maybeSingle();
-  const label = office?.office_name ?? "This department";
-  const advice =
-    "Move those officers and assets to another department first. Movement history is kept permanently, so a department that appears in past movements cannot be deleted.";
-
-  const [officers, assets, movements] = await Promise.all([
-    supabase
-      .from("accountable_officers")
-      .select("*", { count: "exact", head: true })
-      .eq("office_id", officeId),
-    supabase
-      .from("assets")
-      .select("*", { count: "exact", head: true })
-      .eq("assigned_office_id", officeId),
-    supabase
-      .from("asset_assignments")
-      .select("*", { count: "exact", head: true })
-      .eq("office_id", officeId),
-  ]);
-
-  const blocked = blockedMessage(
-    label,
-    [
-      { count: officers.count, singular: "officer", plural: "officers" },
-      { count: assets.count, singular: "asset", plural: "assets" },
-      {
-        count: movements.count,
-        singular: "movement record",
-        plural: "movement records",
-      },
-    ],
-    advice,
-  );
-  if (blocked) return { error: blocked };
-
-  const { error } = await supabase.from("offices").delete().eq("office_id", officeId);
-  if (error) return { error: deleteErrorMessage(error, label, advice) };
-
-  revalidatePath("/dashboard/settings");
-  return undefined;
+export async function archiveOffice(officeId: number, reason: string) {
+  const { archiveRecord } = await import("@/app/dashboard/archive-history/actions");
+  return archiveRecord("offices", officeId, reason);
 }
+
 
 function parseTeamMemberForm(formData: FormData) {
   return {
@@ -606,15 +488,9 @@ export async function updateTeamMember(
   return { success: true };
 }
 
-export async function deleteTeamMember(id: number) {
-  await requireAdmin();
-  const supabase = await createClient();
-  const { error } = await supabase.from("team_members").delete().eq("id", id);
-  if (error) return { error: error.message };
-
-  revalidatePath("/dashboard/settings");
-  revalidatePath("/");
-  return undefined;
+export async function archiveTeamMember(id: number, reason: string) {
+  const { archiveRecord } = await import("@/app/dashboard/archive-history/actions");
+  return archiveRecord("team_members", id, reason);
 }
 
 
@@ -661,4 +537,23 @@ export async function updateSiteBranding(
   revalidatePath("/dashboard/records");
 
   return { success: true };
+}
+
+export async function updateCategory(id: number, _prev: FormActionState, formData: FormData): Promise<FormActionState> {
+  await requireAdmin();
+  const name = String(formData.get("category_name") ?? "").trim();
+  if (!name) return { error: "Category name is required." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("categories").update({ category_name: name, description: String(formData.get("description") ?? "").trim() || null }).eq("category_id", id).is("archived_at", null).select("category_id").maybeSingle();
+  if (error || !data) return { error: error?.message ?? "Active category not found." };
+  revalidatePath("/dashboard", "layout"); return { success: true };
+}
+export async function updateOffice(id: number, _prev: FormActionState, formData: FormData): Promise<FormActionState> {
+  await requireAdmin();
+  const name = String(formData.get("office_name") ?? "").trim();
+  if (!name) return { error: "Office name is required." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("offices").update({ office_name: name, office_head: String(formData.get("office_head") ?? "").trim() || null, phone_number: String(formData.get("phone_number") ?? "").trim() || null }).eq("office_id", id).is("archived_at", null).select("office_id").maybeSingle();
+  if (error || !data) return { error: error?.message ?? "Active office not found." };
+  revalidatePath("/dashboard", "layout"); return { success: true };
 }

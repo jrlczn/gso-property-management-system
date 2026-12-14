@@ -23,36 +23,35 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { createDisposal } from "@/app/dashboard/disposal/actions";
+import { createDisposal, updatePendingDisposal } from "@/app/dashboard/disposal/actions";
 import type { Tables } from "@/lib/supabase/database.types";
 import { todayIso } from "@/lib/format";
 
 type Asset = Tables<"assets">;
 
-export function DisposalFormDialog({ assets }: { assets: Asset[] }) {
+export function DisposalFormDialog({ assets, record }: { assets: Asset[]; record?: Tables<"disposal"> }) {
   const [open, setOpen] = useState(false);
-  const [state, formAction, isPending] = useActionState(createDisposal, null);
+  const [state, formAction, isPending] = useActionState(record ? updatePendingDisposal.bind(null,record.disposal_id) : createDisposal, null);
 
-  useFormSuccessEffect(state, "Disposal recorded.", () => setOpen(false));
+  useFormSuccessEffect(state, record ? "Disposal updated." : "Disposal recorded.", () => setOpen(false));
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button>
-          <Plus className="h-4 w-4" /> Initiate Disposal
+          {record ? "Edit" : <><Plus className="h-4 w-4" /> Initiate Disposal</>}
         </Button>
       </DialogTrigger>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>Record Asset Disposal</DialogTitle>
+          <DialogTitle>{record ? "Edit Pending Disposal" : "Record Asset Disposal"}</DialogTitle>
           <DialogDescription>
-            Manage condemned or disposed government assets. This marks the
-            asset as disposed and removes it from active circulation.
+            {record ? "Update pending disposal details without changing the asset." : "Record the disposal and remove the asset from active circulation."}
           </DialogDescription>
         </DialogHeader>
 
         <form action={formAction} className="space-y-4">
-          <div className="space-y-2">
+          {!record && <div className="space-y-2">
             <Label htmlFor="asset_id">Asset</Label>
             <Select name="asset_id" required>
               <SelectTrigger id="asset_id" className="w-full">
@@ -66,7 +65,7 @@ export function DisposalFormDialog({ assets }: { assets: Asset[] }) {
                 ))}
               </SelectContent>
             </Select>
-          </div>
+          </div>}
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-2">
@@ -76,12 +75,12 @@ export function DisposalFormDialog({ assets }: { assets: Asset[] }) {
                 name="disposal_date"
                 type="date"
                 required
-                defaultValue={todayIso()}
+                defaultValue={record?.disposal_date ?? todayIso()}
               />
             </div>
             <div className="space-y-2">
               <Label htmlFor="disposal_method">Method</Label>
-              <Select name="disposal_method" defaultValue="Auction" required>
+              <Select name="disposal_method" defaultValue={record?.disposal_method ?? "Auction"} required>
                 <SelectTrigger id="disposal_method" className="w-full">
                   <SelectValue />
                 </SelectTrigger>
@@ -100,7 +99,7 @@ export function DisposalFormDialog({ assets }: { assets: Asset[] }) {
               <Label htmlFor="appraisal_value">Appraisal Value (₱)</Label>
               <Input
                 id="appraisal_value"
-                name="appraisal_value"
+                name="appraisal_value" defaultValue={record?.appraisal_value ?? ""}
                 type="number"
                 step="0.01"
                 min="0"
@@ -108,7 +107,7 @@ export function DisposalFormDialog({ assets }: { assets: Asset[] }) {
             </div>
             <div className="space-y-2">
               <Label htmlFor="inspection_date">Inspection Date</Label>
-              <Input id="inspection_date" name="inspection_date" type="date" />
+              <Input id="inspection_date" name="inspection_date" defaultValue={record?.inspection_date ?? ""} type="date" />
             </div>
           </div>
 
@@ -116,14 +115,14 @@ export function DisposalFormDialog({ assets }: { assets: Asset[] }) {
             <Label htmlFor="approved_by">Approved By</Label>
             <Input
               id="approved_by"
-              name="approved_by"
+              name="approved_by" defaultValue={record?.approved_by ?? ""}
               placeholder="e.g. Mayor Juan V."
             />
           </div>
 
           <div className="space-y-2">
             <Label htmlFor="remarks">Reason / Remarks</Label>
-            <Textarea id="remarks" name="remarks" rows={2} />
+            <Textarea id="remarks" name="remarks" defaultValue={record?.remarks ?? ""} rows={2} />
           </div>
 
           {state && "error" in state && (

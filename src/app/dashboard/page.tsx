@@ -45,12 +45,12 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     // TOTAL ASSETS
     supabase
       .from("assets")
-      .select("*", { count: "exact", head: true }),
+      .select("*", { count: "exact", head: true }).is("archived_at", null),
 
     // EXPIRING ASSETS
     supabase
       .from("assets")
-      .select("*", { count: "exact", head: true })
+      .select("*", { count: "exact", head: true }).is("archived_at", null)
       .gte("expiration_date", todayIso())
       .lte("expiration_date", isoDaysFromNow(90))
       .neq("status", "disposed"),
@@ -58,19 +58,19 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     // ACTIVE ASSETS
     supabase
       .from("assets")
-      .select("*", { count: "exact", head: true })
+      .select("*", { count: "exact", head: true }).is("archived_at", null)
       .eq("status", "active"),
 
     // ASSETS FOR REPAIR
     supabase
       .from("assets")
-      .select("*", { count: "exact", head: true })
+      .select("*", { count: "exact", head: true }).is("archived_at", null)
       .eq("status", "repair"),
 
     // PENDING DISPOSALS
     supabase
       .from("disposal")
-      .select("*", { count: "exact", head: true })
+      .select("*", { count: "exact", head: true }).is("archived_at", null)
       .eq("status", "pending"),
 
     // RECENT TRANSACTIONS
@@ -96,7 +96,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     // ASSET CATEGORIES
     allRows(supabase
       .from("categories")
-      .select("category_id, category_name").order("category_id")),
+      .select("category_id, category_name").is("archived_at", null).order("category_id")),
   ]);
 
   // GET ASSET IDs FROM RECENT TRANSACTIONS
@@ -115,7 +115,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   } = recentAssetIds.length > 0
     ? await allRows(supabase
         .from("assets")
-        .select("asset_id, asset_name, asset_code").order("asset_id"))
+        .select("asset_id, asset_name, asset_code").is("archived_at", null).order("asset_id"))
     : { data: [], error: null };
 
   // LOG ERRORS IF ASSET LOOKUP FAILS
@@ -139,7 +139,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     (categories ?? []).map(async (category) => {
       const { count } = await supabase
         .from("assets")
-        .select("*", { count: "exact", head: true })
+        .select("*", { count: "exact", head: true }).is("archived_at", null)
         .eq("category_id", category.category_id);
 
       return {

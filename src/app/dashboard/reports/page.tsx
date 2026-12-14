@@ -45,11 +45,11 @@ export default async function ReportsPage({
   // ASSET QUERIES
   let assetsCountQuery = supabase
     .from("assets")
-    .select("*", { count: "exact", head: true });
+    .select("*", { count: "exact", head: true }).is("archived_at", null);
 
   let assetsValueQuery = supabase
     .from("assets")
-    .select("acquisition_cost, status");
+    .select("acquisition_cost, status").is("archived_at", null);
 
   // MOVEMENT QUERY
   // Explicitly select asset_id.
@@ -84,7 +84,7 @@ export default async function ReportsPage({
     .select(
       "*, assets!inner(asset_code, asset_name, category_id)",
       { count: "exact" }
-    )
+    ).is("archived_at", null)
     .order("disposal_date", { ascending: false });
 
   // CATEGORY FILTER
@@ -203,7 +203,7 @@ export default async function ReportsPage({
           .from("assets")
           .select(
             "asset_id, asset_code, asset_name"
-          ).order("asset_id"))
+          ).is("archived_at", null).order("asset_id"))
       : { data: [], error: null };
 
   if (movementAssetsError) {
