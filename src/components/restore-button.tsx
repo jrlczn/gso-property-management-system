@@ -26,7 +26,7 @@ export function RestoreButton({
     if (isPending) return;
 
     const confirmed = window.confirm(
-      "Are you sure you want to restore this archived transaction? It will appear again in the active Movement & Issuance list."
+      "Are you sure you want to restore this archived record? It will appear again in its active module."
     );
 
     if (!confirmed) return;
@@ -42,11 +42,11 @@ export function RestoreButton({
       }
 
       if (result.success) {
-        toast.success("Transaction restored successfully.");
+        toast.success("Record restored successfully.");
         router.refresh();
       }
     } catch {
-      toast.error("Failed to restore transaction.");
+      toast.error("Failed to restore record.");
     } finally {
       setIsPending(false);
     }
@@ -59,7 +59,7 @@ export function RestoreButton({
       size="sm"
       onClick={handleRestore}
       disabled={isPending}
-      title="Restore transaction"
+      title="Restore record"
     >
       <RotateCcw className="mr-2 h-4 w-4" />
 

@@ -187,6 +187,7 @@ export async function updateMovement(
     .from("asset_assignments")
     .select("asset_id")
     .eq("assignment_id", assignmentId)
+    .is("archived_at", null)
     .maybeSingle();
 
   if (existingError || !existing) {
@@ -235,6 +236,9 @@ export async function updateMovement(
     };
   }
 
+  if ((par && docType === "ics") || (ics && docType === "par")) {
+    return {error:"Official document type cannot be changed here. Preserve the original PAR/ICS and use an authorized correction workflow."};
+  }
   // Preserve original document number sequence.
   const oldDocumentNumber = par?.par_no ?? ics?.ics_no ?? "";
 
@@ -456,188 +460,15 @@ const { error: movementError } = await supabase
 }
 
 // DELETE MOVEMENT
-export async function deleteMovement(
-  assignmentId: number,
-): Promise<{ success?: boolean; error?: string }> {
-  await requireAdmin();
 
-  const supabase = await createClient();
-
-  if (!Number.isInteger(assignmentId) || assignmentId <= 0) {
-    return { error: "Invalid transaction ID." };
-  }
-
-  const [
-    { data: par, error: parError },
-    { data: ics, error: icsError },
-  ] = await Promise.all([
-    supabase
-      .from("par_records")
-      .select("par_id")
-      .eq("assignment_id", assignmentId)
-      .maybeSingle(),
-
-    supabase
-      .from("ics_records")
-      .select("ics_id")
-      .eq("assignment_id", assignmentId)
-      .maybeSingle(),
-  ]);
-
-  if (parError || icsError) {
-    return {
-      error:
-        parError?.message ??
-        icsError?.message ??
-        "Failed to check documents.",
-    };
-  }
-
-  if (par || ics) {
-    return {
-      error:
-        "Cannot delete this transaction because it is linked to an official PAR/ICS record.",
-    };
-  }
-
-  const { data: assignment, error: assignmentError } = await supabase
-    .from("asset_assignments")
-    .select("asset_id")
-    .eq("assignment_id", assignmentId)
-    .maybeSingle();
-
-  if (assignmentError || !assignment) {
-    return {
-      error: assignmentError?.message ?? "Transaction not found.",
-    };
-  }
-
-  const { error: deleteError } = await supabase
-    .from("asset_assignments")
-    .delete()
-    .eq("assignment_id", assignmentId);
-
-  if (deleteError) {
-    return { error: deleteError.message };
-  }
-
-  const { data: latestMovement, error: latestError } = await supabase
-    .from("asset_assignments")
-    .select("office_id, status")
-    .eq("asset_id", assignment.asset_id)
-    .order("assigned_date", { ascending: false })
-    .order("assignment_id", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-
-  if (latestError) {
-    return { error: latestError.message };
-  }
-
-  const assignedOfficeId =
-    latestMovement?.status === "returned"
-      ? null
-      : latestMovement?.office_id ?? null;
-
-  const { error: custodyError } = await supabase
-    .from("assets")
-    .update({ assigned_office_id: assignedOfficeId })
-    .eq("asset_id", assignment.asset_id);
-
-  if (custodyError) {
-    return { error: custodyError.message };
-  }
-
-  refreshMovementPages();
-
-  return { success: true };
+export async function archiveMovement(assignmentId: number, reason: string) {
+  const { archiveRecord } = await import("@/app/dashboard/archive-history/actions");
+  return archiveRecord("asset_assignments", assignmentId, reason);
 }
 
 
-// ARCHIVE MOVEMENT - STAFF ONLY
-export async function archiveMovement(
-  assignmentId: number,
-): Promise<{ success?: boolean; error?: string }> {
-  const profile = await requireUser();
-
-  // Only staff can archive movement records.
-  if (profile.role !== "staff") {
-    return {
-      error: "Only staff accounts can archive movement records.",
-    };
-  }
-
-  const supabase = await createClient();
-
-  if (!Number.isInteger(assignmentId) || assignmentId <= 0) {
-    return { error: "Invalid transaction ID." };
-  }
-
-  // Soft archive: preserve the original database record.
-  const { data: archived, error } = await supabase
-    .from("asset_assignments")
-    .update({
-      archived_at: new Date().toISOString(),
-    } as never)
-    .eq("assignment_id", assignmentId)
-    .is("archived_at" as never, null)
-    .select("assignment_id")
-    .maybeSingle();
-
-  if (error) {
-    return { error: error.message };
-  }
-
-  if (!archived) {
-    return {
-      error: "Transaction not found or already archived.",
-    };
-  }
-
-  refreshMovementPages();
-
-  return { success: true };
+export async function restoreMovement(assignmentId: number) {
+  const { restoreRecord } = await import("@/app/dashboard/archive-history/actions");
+  return restoreRecord("asset_assignments", assignmentId);
 }
 
-// RESTORE ARCHIVED MOVEMENT - ADMIN ONLY
-export async function restoreMovement(
-  assignmentId: number,
-): Promise<{ success?: boolean; error?: string }> {
-  await requireAdmin();
-
-  const supabase = await createClient();
-
-  if (!Number.isInteger(assignmentId) || assignmentId <= 0) {
-    return {
-      error: "Invalid transaction ID.",
-    };
-  }
-
-  const { data: restored, error } = await supabase
-    .from("asset_assignments")
-    .update({
-      archived_at: null,
-    } as never)
-    .eq("assignment_id", assignmentId)
-    .not("archived_at", "is", null)
-    .select("assignment_id")
-    .maybeSingle();
-
-  if (error) {
-    return {
-      error: error.message,
-    };
-  }
-
-  if (!restored) {
-    return {
-      error: "Archived transaction not found or already restored.",
-    };
-  }
-
-  refreshMovementPages();
-
-  return {
-    success: true,
-  };
-}

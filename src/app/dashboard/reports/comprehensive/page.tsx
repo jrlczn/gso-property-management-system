@@ -20,7 +20,7 @@ export default async function ComprehensiveReportPage({
   .from("assets")
   .select(
     "*, categories(category_name)",
-  )
+  ).is("archived_at", null)
   .order("asset_code");
   let movementsQuery = supabase
   .from("asset_assignments")
@@ -37,7 +37,7 @@ export default async function ComprehensiveReportPage({
   .order("assigned_date", { ascending: false });
   let disposalQuery = supabase
     .from("disposal")
-    .select("*, assets!inner(asset_code, asset_name, category_id)")
+    .select("*, assets!inner(asset_code, asset_name, category_id)").is("archived_at", null)
     .order("disposal_date", { ascending: false });
 
   if (categoryNum) {

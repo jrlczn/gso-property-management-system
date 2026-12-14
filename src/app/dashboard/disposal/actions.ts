@@ -20,12 +20,14 @@ export async function createDisposal(
     .from("assets")
     .select("status")
     .eq("asset_id", assetId)
+    .is("archived_at", null)
     .single();
 
   if (assetFetchError || !asset) {
     return { error: assetFetchError?.message ?? "Asset not found." };
   }
 
+  if (asset.status === "disposed") return {error:"Asset is already disposed."};
   const { error } = await supabase.from("disposal").insert({
     asset_id: assetId,
     disposal_date: formData.get("disposal_date") as string,
@@ -97,40 +99,19 @@ export async function markDisposalPending(disposalId: number) {
  * disposal (falling back to "active" for records created before this column
  * existed) and removes the disposal record. Admin-only, works for both
  * pending and already-approved disposals. */
-export async function revertDisposal(disposalId: number) {
-  const profile = await requireUser();
-  if (profile.role !== "admin") {
-    return { error: "Only administrators can undo disposal records." };
-  }
-
-  const supabase = await createClient();
-
-  const { data: disposal, error: fetchError } = await supabase
-    .from("disposal")
-    .select("asset_id, previous_status")
-    .eq("disposal_id", disposalId)
-    .single();
-
-  if (fetchError || !disposal) {
-    return { error: fetchError?.message ?? "Disposal record not found." };
-  }
-
-  const { error: assetError } = await supabase
-    .from("assets")
-    .update({ status: disposal.previous_status ?? "active" })
-    .eq("asset_id", disposal.asset_id);
-
-  if (assetError) return { error: assetError.message };
-
-  const { error: deleteError } = await supabase
-    .from("disposal")
-    .delete()
-    .eq("disposal_id", disposalId);
-
-  if (deleteError) return { error: deleteError.message };
-
-  revalidatePath("/dashboard/disposal");
-  revalidatePath("/dashboard/assets");
-  revalidatePath("/dashboard");
-  return undefined;
+export async function revertDisposal(_disposalId: number) {
+  await requireUser();
+  return {error:"Use Archive on a pending disposal instead."};
+}
+export async function updatePendingDisposal(id:number, _prev:FormActionState, formData:FormData):Promise<FormActionState> {
+  const profile=await requireUser();
+  if(profile.role!=="admin") return {error:"Administrator access required."};
+  const date=String(formData.get("disposal_date")??"");
+  const method=String(formData.get("disposal_method")??"");
+  const value=String(formData.get("appraisal_value")??"");
+  if(!date || !["Auction","Transfer","Write-off","Condemnation"].includes(method) || (value && (!Number.isFinite(Number(value)) || Number(value)<0))) return {error:"Invalid disposal details."};
+  const supabase=await createClient();
+  const {data,error}=await supabase.from("disposal").update({disposal_date:date,disposal_method:method,appraisal_value:value?Number(value):null,inspection_date:String(formData.get("inspection_date")??"")||null,approved_by:String(formData.get("approved_by")??"")||null,remarks:String(formData.get("remarks")??"")||null}).eq("disposal_id",id).eq("status","pending").is("archived_at",null).select("disposal_id").maybeSingle();
+  if(error||!data) return {error:error?.message??"Active pending disposal not found."};
+  revalidatePath("/dashboard","layout"); return {success:true};
 }

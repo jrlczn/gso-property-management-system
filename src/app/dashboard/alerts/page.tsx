@@ -1,3 +1,5 @@
+import { ArchiveButton } from "@/components/archive-button";
+import { archiveRecord } from "@/app/dashboard/archive-history/actions";
 import { requireAdmin as requireAlertsAdmin } from "@/lib/supabase/auth";
 import { allRows, makeList, RecordListTools, type ListParams } from "@/components/record-list-tools";
 import {
@@ -28,7 +30,7 @@ export default async function AlertsPage({ searchParams }: { searchParams: Promi
 
   const { data: alerts } = await allRows(supabase
     .from("alerts")
-    .select("*, assets(asset_code, asset_name)")
+    .select("*, assets(asset_code, asset_name)").is("archived_at", null)
     .order("status", { ascending: true })
     .order("alert_date", { ascending: true }).order("alert_id"));
 
@@ -92,6 +94,7 @@ export default async function AlertsPage({ searchParams }: { searchParams: Promi
       resolvedByName={alert.resolved_by_name}
       resolvedAt={alert.resolved_at}
     />
+    {alert.status === "resolved" && <ArchiveButton action={archiveRecord.bind(null,"alerts",alert.alert_id)} showLabel />}
                       </TableCell>
                     </TableRow>
                   ))
@@ -154,6 +157,7 @@ export default async function AlertsPage({ searchParams }: { searchParams: Promi
       resolvedByName={alert.resolved_by_name}
       resolvedAt={alert.resolved_at}
     />
+    {alert.status === "resolved" && <ArchiveButton action={archiveRecord.bind(null,"alerts",alert.alert_id)} showLabel />}
                   </div>
                 </div>
               ))

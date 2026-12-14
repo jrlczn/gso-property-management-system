@@ -11,7 +11,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { StatusBadge } from "@/components/status-badge";
 import { DisposalFormDialog } from "@/components/disposal-form-dialog";
 import { ApproveDisposalButton } from "@/components/approve-disposal-button";
-import { RevertDisposalButton } from "@/components/revert-disposal-button";
+import { ArchiveButton } from "@/components/archive-button";
+import { archiveRecord } from "@/app/dashboard/archive-history/actions";
 import { RevertToPendingButton } from "@/components/revert-to-pending-button";
 import { requireUser } from "@/lib/supabase/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -25,11 +26,11 @@ export default async function DisposalPage({ searchParams }: { searchParams: Pro
   const [{ data: rows }, { data: assets }] = await Promise.all([
     allRows(supabase
       .from("disposal")
-      .select("*, assets(asset_code, asset_name)")
+      .select("*, assets(asset_code, asset_name)").is("archived_at", null)
       .order("disposal_date", { ascending: false }).order("disposal_id")),
     allRows(supabase
       .from("assets")
-      .select("*")
+      .select("*").is("archived_at", null)
       .neq("status", "disposed")
       .order("asset_name").order("asset_id")),
   ]);
@@ -98,7 +99,7 @@ export default async function DisposalPage({ searchParams }: { searchParams: Pro
                           {row.status === "approved" && (
                             <RevertToPendingButton disposalId={row.disposal_id} />
                           )}
-                          <RevertDisposalButton disposalId={row.disposal_id} />
+                          {row.status === "pending" && <><DisposalFormDialog assets={[]} record={row} /><ArchiveButton action={archiveRecord.bind(null,"disposal",row.disposal_id)} confirmMessage="Archive this pending disposal and restore the asset to its previous status?" showLabel /></>}
                         </TableCell>
                       )}
                     </TableRow>
@@ -169,7 +170,7 @@ export default async function DisposalPage({ searchParams }: { searchParams: Pro
                       {row.status === "approved" && (
                         <RevertToPendingButton disposalId={row.disposal_id} />
                       )}
-                      <RevertDisposalButton disposalId={row.disposal_id} />
+                      {row.status === "pending" && <><DisposalFormDialog assets={[]} record={row} /><ArchiveButton action={archiveRecord.bind(null,"disposal",row.disposal_id)} confirmMessage="Archive this pending disposal and restore the asset to its previous status?" showLabel /></>}
                     </div>
                   )}
                 </div>

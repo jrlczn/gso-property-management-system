@@ -10,7 +10,7 @@ export default async function RpcppePage() {
 
   const { data: assets } = await supabase
     .from("assets")
-    .select("*, categories(category_name)")
+    .select("*, categories(category_name)").is("archived_at", null)
     .neq("status", "disposed")
     .order("asset_code");
   const { data: offices } = await supabase

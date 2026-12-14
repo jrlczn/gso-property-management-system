@@ -112,3 +112,18 @@ export async function assignOfficeAsset(
   return { success: true };
 
 }
+
+export async function editOfficePersonnel(id: number, formData: FormData) {
+  await requireOfficer();
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("gso_edit_personnel", {p_id:id,p_name:text(formData,"full_name"),p_employee_no:text(formData,"employee_no"),p_position:text(formData,"position")});
+  if (error) return {error:error.message};
+  revalidatePath("/officer"); revalidatePath("/dashboard/audit-logs"); return {success:true};
+}
+export async function archiveOfficePersonnel(id: number, reason: string) {
+  await requireOfficer();
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("gso_set_archive", {p_table:"gso_office_personnel",p_id:id,p_archive:true,p_reason:reason});
+  if (error) return {error:error.message};
+  revalidatePath("/officer"); revalidatePath("/dashboard/audit-logs"); return {success:true};
+}

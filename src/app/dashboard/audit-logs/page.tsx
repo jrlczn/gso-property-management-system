@@ -28,6 +28,9 @@ type AuditRow = {
   record_label: string | null;
   changed_fields: string[];
   created_at: string;
+  previous_values?: Record<string, unknown> | null;
+  new_values?: Record<string, unknown> | null;
+  reason?: string | null;
 };
 
 type AuditResult = {
@@ -108,6 +111,19 @@ function actionColor(action: string) {
 
   return "bg-muted text-foreground";
 
+}
+
+function ChangeDetails({ row }: { row: AuditRow }) {
+  const keys = Object.keys(row.new_values ?? {});
+  return <div className="mt-2 space-y-2 text-xs break-words">
+    {row.reason && <p>Archive reason: {row.reason}</p>}
+    {keys.map(key => <div key={key} className="rounded border p-2">
+      <p className="font-medium">{key.replaceAll("_", " ")}</p>
+      <p>Before: {String(row.previous_values?.[key] ?? "—")}</p>
+      <p>After: {String(row.new_values?.[key] ?? "—")}</p>
+    </div>)}
+    {!keys.length && !row.reason && <p>No detailed values captured for this event.</p>}
+  </div>;
 }
 
 export default async function AuditLogsPage({
@@ -591,6 +607,7 @@ export default async function AuditLogsPage({
 
                       </div>
 
+                      <ChangeDetails row={row} />
                     </details>
 
                   </td>
@@ -677,7 +694,8 @@ export default async function AuditLogsPage({
 
                 </p>
 
-              </details>
+                <ChangeDetails row={row} />
+                    </details>
 
             </div>
 

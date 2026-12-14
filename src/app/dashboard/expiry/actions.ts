@@ -17,6 +17,7 @@ export async function generateAlerts() {
     .select(
       "asset_id, asset_name, expiration_date, warranty_expiry, next_service_date, expiry_alert_days_before, warranty_alert_days_before, maintenance_alert_days_before",
     )
+    .is("archived_at", null)
     .neq("status", "disposed");
 
   if (!assets) return { created: 0 };
