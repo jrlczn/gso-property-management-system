@@ -56,24 +56,60 @@ export async function createDisposal(
   return { success: true };
 }
 
-export async function markDisposalApproved(disposalId: number) {
+export async function markDisposalApproved(
+  disposalId: number,
+  approvalReason: string,
+) {
   const profile = await requireUser();
+
   if (profile.role !== "admin") {
     return { error: "Only administrators can approve disposal records." };
   }
 
-  const supabase = await createClient();
-  const { error } = await supabase
-    .from("disposal")
-    .update({ status: "approved" })
-    .eq("disposal_id", disposalId);
+  if (!Number.isSafeInteger(disposalId) || disposalId <= 0) {
+    return { error: "Invalid disposal record." };
+  }
 
-  if (error) return { error: error.message };
+  const reason =
+    typeof approvalReason === "string"
+      ? approvalReason.trim()
+      : "";
+
+  if (!reason) {
+    return { error: "An approval reason is required." };
+  }
+
+  if (reason.length > 1000) {
+    return { error: "Approval reason must not exceed 1,000 characters." };
+  }
+
+  const supabase = await createClient();
+
+  const { data, error } = await supabase
+    .from("disposal")
+    .update({
+      status: "approved",
+      approval_reason: reason,
+    })
+    .eq("disposal_id", disposalId)
+    .eq("status", "pending")
+    .is("archived_at", null)
+    .select("disposal_id")
+    .maybeSingle();
+
+  if (error) {
+    return { error: error.message };
+  }
+
+  if (!data) {
+    return {
+      error: "This disposal record is no longer pending or has been archived.",
+    };
+  }
 
   revalidatePath("/dashboard/disposal");
-  return undefined;
+  return { success: true };
 }
-
 /** Reverts an accidental approval back to "pending" — the disposal record
  * and the asset's "disposed" status are untouched, only the review state
  * changes. Distinct from revertDisposal, which undoes the whole disposal. */

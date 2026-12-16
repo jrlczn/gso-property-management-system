@@ -34,7 +34,7 @@ export default async function AssetDetailPage({
 
   if (!asset) notFound();
 
-  const [{ data: assignments }, { data: maintenance }, { data: office }] =
+  const [{ data: assignments }, { data: office }] =
     await Promise.all([
       supabase
         .from("asset_assignments")
@@ -43,11 +43,6 @@ export default async function AssetDetailPage({
         )
         .eq("asset_id", assetId)
         .order("assigned_date", { ascending: false }),
-      supabase
-        .from("maintenance")
-        .select("*")
-        .eq("asset_id", assetId)
-        .order("date_reported", { ascending: false }),
       asset.assigned_office_id
         ? supabase
             .from("offices")
@@ -56,7 +51,6 @@ export default async function AssetDetailPage({
             .maybeSingle()
         : Promise.resolve({ data: null }),
     ]);
-
   return (
     <div className="space-y-6">
       <Button asChild variant="ghost" size="sm" className="-ml-2">
@@ -230,45 +224,6 @@ export default async function AssetDetailPage({
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Maintenance History</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Type</TableHead>
-                <TableHead>Reported</TableHead>
-                <TableHead>Service Provider</TableHead>
-                <TableHead>Cost</TableHead>
-                <TableHead>Status</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {maintenance && maintenance.length > 0 ? (
-                maintenance.map((m) => (
-                  <TableRow key={m.maintenance_id}>
-                    <TableCell>{m.maintenance_type}</TableCell>
-                    <TableCell>{formatDate(m.date_reported)}</TableCell>
-                    <TableCell>{m.service_provider ?? "—"}</TableCell>
-                    <TableCell>{formatCurrency(m.cost)}</TableCell>
-                    <TableCell>
-                      <StatusBadge status={m.status} />
-                    </TableCell>
-                  </TableRow>
-                ))
-              ) : (
-                <TableRow>
-                  <TableCell colSpan={5} className="py-6 text-center text-sm text-muted-foreground">
-                    No maintenance records yet.
-                  </TableCell>
-                </TableRow>
-              )}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
     </div>
   );
 }
