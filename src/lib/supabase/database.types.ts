@@ -376,6 +376,7 @@ export type Database = {
         Row: {
           appraisal_value: number | null
           approved_by: string | null
+          approval_reason: string | null
           asset_id: number
           disposal_date: string
           disposal_id: number
@@ -391,6 +392,7 @@ export type Database = {
         Insert: {
           appraisal_value?: number | null
           approved_by?: string | null
+          approval_reason?: string | null
           asset_id: number
           disposal_date?: string
           disposal_id?: never
@@ -406,6 +408,7 @@ export type Database = {
         Update: {
           appraisal_value?: number | null
           approved_by?: string | null
+          approval_reason?: string | null
           asset_id?: number
           disposal_date?: string
           disposal_id?: never
